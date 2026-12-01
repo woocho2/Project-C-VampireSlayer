@@ -2,52 +2,52 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// ÇÏ´Ü¿¡ ¹èÄ¡µÈ °³º° Ä³¸¯ÅÍÀÇ »óÅÂÃ¢ UI¸¦ Á¦¾îÇÏ´Â Å¬·¡½ºÀÔ´Ï´Ù.
+/// <summary>
+/// ì „íˆ¬ í™”ë©´ í•˜ë‹¨ì˜ ì•„êµ° ìƒíƒœì°½ í•œ ì¹¸ (ì´ˆìƒí™”, ì´ë¦„, HP ë°”, AP ë°”).
+/// BattleManagerê°€ ì „íˆ¬ ì‹œì‘ ë•Œ ì•„êµ° ìœ ë‹›ê³¼ ì—°ê²°(UnitController.LinkUI)í•˜ê³ , ì´í›„ ê°’ì´ ë°”ë€” ë•Œë§ˆë‹¤ ê°±ì‹ ë©ë‹ˆë‹¤.
+/// </summary>
 public class PlayerStatusUI : MonoBehaviour
 {
-    [Header("UI ÄÄÆ÷³ÍÆ® ¿¬°á")]
-    public Image portraitImage; // Ä³¸¯ÅÍ ¾ó±¼ ÀÌ¹ÌÁö
-    public Slider hpSlider;     // ºÓÀº»ö Ã¼·Â¹Ù
-    public Slider apSlider;     // ³ë¶õ»ö AP¹Ù
+    [Header("UI ì—°ê²°")]
+    public Image portraitImage;
+    public Slider hpSlider;
+    public Slider apSlider;
     public TextMeshProUGUI txt_Name;
+    [SerializeField] private TextMeshProUGUI hpValue;
+    [SerializeField] private TextMeshProUGUI apValue;
 
-    // ==========================================
-    // [1] UI ÃÊ±âÈ­
-    // ==========================================
-    /// <summary>
-    /// Ä³¸¯ÅÍ°¡ ¾À¿¡ »ı¼ºµÉ ¶§ ÃÖÃÊ 1È¸ È£ÃâµÇ¾î UIÀÇ ±âº»°ªÀ» ¼¼ÆÃÇÕ´Ï´Ù.
-    /// </summary>
+    /// <summary>ìœ ë‹›ì´ ì „íˆ¬ì— ë°°ì¹˜ë  ë•Œ í•œ ë²ˆ í˜¸ì¶œë˜ì–´ ê¸°ë³¸ê°’ì„ ì±„ìš°ê³  ìƒíƒœì°½ì„ ì¼­ë‹ˆë‹¤.</summary>
     public void SetupUI(Sprite portrait, int maxHP, int currentHP, int maxAP, int currentAP, string name)
     {
         if (portraitImage != null) portraitImage.sprite = portrait;
-
         if (txt_Name != null) txt_Name.text = name;
 
         if (hpSlider != null)
         {
             hpSlider.maxValue = maxHP;
-            hpSlider.value = currentHP;
+            UpdateHP(currentHP);
         }
 
         if (apSlider != null)
         {
             apSlider.maxValue = maxAP;
-            apSlider.value = currentAP;
+            UpdateAP(currentAP);
         }
 
         gameObject.SetActive(true);
     }
 
-    // ==========================================
-    // [2] »óÅÂ °»½Å
-    // ==========================================
     public void UpdateHP(int currentHP)
     {
-        if (hpSlider != null) hpSlider.value = currentHP;
+        if (hpSlider == null) return;
+        hpSlider.value = currentHP;
+        if (hpValue != null) hpValue.SetText("{0:0} / {1:0}", hpSlider.value, hpSlider.maxValue);
     }
 
     public void UpdateAP(int currentAP)
     {
-        if (apSlider != null) apSlider.value = currentAP;
+        if (apSlider == null) return;
+        apSlider.value = currentAP;
+        if (apValue != null) apValue.SetText("{0:0} / {1:0}", apSlider.value, apSlider.maxValue);
     }
 }

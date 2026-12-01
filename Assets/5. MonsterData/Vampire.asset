@@ -16,10 +16,18 @@ MonoBehaviour:
   monsterName: Vampire
   monsterPrefab: {fileID: 5327564128475175078, guid: 0b946b17e568645418b77d06617b1ff6, type: 3}
   monsterturnSprite: {fileID: 21300000, guid: 145388c1ef159b146a19df8929bcd1c1, type: 3}
+  facePortrait: {fileID: 21300000, guid: 71b21edc7e7ad1344b91ad7dc1002538, type: 2}
   maxHealth: 600
   currentHealth: 600
   power: 80
   baseSpeed: 600
+  attackPatterns:
+  - {fileID: 11400000, guid: e3e3bc64bbd903345997adc08bd450d5, type: 2}
+  - {fileID: 11400000, guid: 35dc42ff6ac37f8478b954dbb20a31d8, type: 2}
+  - {fileID: 11400000, guid: c44eb6354719439eb189127d84ba8ad9, type: 2}
+  approachRunState: Z_Run_InPlace
+  idleState: Vampire@Idle
+  deathState: Z_FallingBack
   patrolRadius: 10
   patrolSpeed: 3
   chaseSpeed: 8

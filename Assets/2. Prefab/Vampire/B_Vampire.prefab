@@ -96,6 +96,10 @@ PrefabInstance:
       propertyPath: m_Controller
       value: 
       objectReference: {fileID: 9100000, guid: 0e8bdaf85f1118f4a98fe7fa55a7fbc3, type: 2}
+    - target: {fileID: 2618098735117001136, guid: 44bfc9ee2c6c865469b36a6061e8de6b, type: 3}
+      propertyPath: m_ApplyRootMotion
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2673314741960032193, guid: 44bfc9ee2c6c865469b36a6061e8de6b, type: 3}
       propertyPath: m_RenderMode
       value: 2

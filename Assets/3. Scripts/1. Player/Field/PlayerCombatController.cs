@@ -1,105 +1,431 @@
 using UnityEngine;
 
-// ÀÌ ½ºÅ©¸³Æ®°¡ Á¤»óÀûÀ¸·Î ÀÛµ¿ÇÏ±â À§ÇØ Ä³¸¯ÅÍ ¿ÀºêÁ§Æ®¿¡ ¹İµå½Ã ÇÊ¿äÇÑ ÄÄÆ÷³ÍÆ®µéÀ» °­Á¦·Î ÁöÁ¤ÇÕ´Ï´Ù.
+/// <summary>
+/// í•„ë“œì—ì„œ ì¹¼ì„ ë½‘ê³ (Draw) íœ˜ë‘ë¥´ê³ (Attack) ë„£ëŠ”(Sheathe) íë¦„ì„ ê´€ë¦¬í•˜ëŠ” ìƒíƒœ ë¨¸ì‹ ì…ë‹ˆë‹¤.
+///
+///   [ì¹¼ì§‘] --ê³µê²©--> [ë½‘ê¸° ì—°ì¶œ] --ê³µê²©--> [ë² ê¸°] --(ì—°íƒ€)--> [ë² ê¸°] ...
+///                                            |
+///   [ì¹¼ì§‘] <--(ì¼ì • ì‹œê°„ ì§€ë‚˜ë©´)-- [ë„£ê¸° ì—°ì¶œ] <-+
+///
+/// - ë½‘ê¸°/ë„£ê¸°ëŠ” ì—°ì¶œì´ë¯€ë¡œ ëª¨ì…˜ì„ ëê¹Œì§€ ì¬ìƒí•©ë‹ˆë‹¤. (ë½‘ëŠ” ë„ì¤‘ ëˆ„ë¥¸ ê³µê²©ì€ ë½‘ê¸°ê°€ ëë‚œ ë’¤ ì´ì–´ì„œ ì‹¤í–‰)
+/// - ì• ë‹ˆë©”ì´í„° íŠ¸ë¦¬ê±° ëŒ€ì‹  ìƒíƒœë¡œ ì§ì ‘ í¬ë¡œìŠ¤í˜ì´ë“œí•˜ë¯€ë¡œ, ë‚¨ì•„ ìˆë˜ íŠ¸ë¦¬ê±°ê°€ ëŠ¦ê²Œ ë°œë™í•˜ëŠ” ì¼ì´ ì—†ìŠµë‹ˆë‹¤.
+/// - ì‹¤ì œ ì´ë™ì€ PlayerMoveControllerì— ìš”ì²­ë§Œ í•©ë‹ˆë‹¤. (Move í˜¸ì¶œì€ í•œ ê³³ì—ì„œë§Œ)
+/// </summary>
+[DefaultExecutionOrder(-10)] // ì´ë™ë³´ë‹¤ ë¨¼ì € ì‹¤í–‰: ì´ë²ˆ í”„ë ˆì„ì— ì‹œì‘/ì·¨ì†Œí•œ ì•¡ì…˜ì´ ê°™ì€ í”„ë ˆì„ ì´ë™ì— ë°”ë¡œ ë°˜ì˜ë¨
 [RequireComponent(typeof(PlayerAniController))]
 [RequireComponent(typeof(PlayerInputController))]
 [RequireComponent(typeof(CharacterController))]
 public class PlayerCombatController : MonoBehaviour
 {
-    [Header("µ¥ÀÌÅÍ ÂüÁ¶")]
-    private PlayerDataSO m_cData; // ÇÃ·¹ÀÌ¾îÀÇ ½ºÅÈ ¹× ÀüÅõ °ü·Ã µ¥ÀÌÅÍ°¡ ´ã±ä ScriptableObject
+    public enum CombatAction { None, Drawing, Attacking, Sheathing }
 
-    [Header("ÄÄÆ÷³ÍÆ® Ä³½Ì")]
-    private PlayerAniController m_aniController;       // ¾Ö´Ï¸ŞÀÌ¼Ç Á¦¾î ÄÄÆ÷³ÍÆ®
-    private PlayerInputController m_inputController;   // Å°º¸µå/¸¶¿ì½º ÀÔ·Â Á¦¾î ÄÄÆ÷³ÍÆ®
-    private CharacterController m_cc;                 // Ä³¸¯ÅÍ ÀÌµ¿ ¹× ¹°¸® Ãæµ¹ Á¦¾î ÄÄÆ÷³ÍÆ®
+    [Header("ì…ë ¥")]
+    [SerializeField, Tooltip("ê³µê²© ì…ë ¥ì„ ë¯¸ë¦¬ ëˆŒëŸ¬ ë‘˜ ìˆ˜ ìˆëŠ” ì‹œê°„(ì´ˆ)")]
+    private float attackBufferTime = 0.2f;
 
-    [Header("ÀüÅõ »óÅÂ º¯¼ö")]
-    private bool isArmed = false;     // ÇöÀç Ä³¸¯ÅÍ°¡ ¹«±â¸¦ ²¨³» µé°í ÀÖ´Â »óÅÂÀÎÁö ¿©ºÎ
-    private float combatTimer = 0f;   // ÀüÅõ »óÅÂ(¹ßµµ À¯Áö)¸¦ È®ÀÎÇÏ±â À§ÇÑ ½Ã°£ ÃøÁ¤ Å¸ÀÌ¸Ó
+    [Header("ì¹¼ ë½‘ê¸° (ì—°ì¶œ)")]
+    [SerializeField] private float drawFadeTime = 0.1f;
+    [SerializeField, Tooltip("ë½‘ëŠ” ë„ì¤‘ ëˆ„ë¥¸ ê³µê²©ì„ ë½‘ê¸° ëª¨ì…˜ì´ ëë‚œ ë’¤ ì´ì–´ì„œ ì‹¤í–‰í•©ë‹ˆë‹¤. ë½‘ê¸° ëª¨ì…˜ ìì²´ëŠ” ëê¹Œì§€ ì¬ìƒë©ë‹ˆë‹¤.")]
+    private bool bufferAttackDuringDraw = true;
+
+    [Header("ë² ê¸°")]
+    [SerializeField] private float attackFadeTime = 0.08f;
+    [SerializeField, Tooltip("ë² ê¸° ì‹œì‘ í›„ ì´ ì‹œê°„(ì´ˆ)ì´ ì§€ë‚˜ì•¼ ë‹¤ìŒ ë² ê¸° ì…ë ¥ì„ ì˜ˆì•½í•  ìˆ˜ ìˆìŠµë‹ˆë‹¤. ê·¸ ì „ ì…ë ¥ì€ ì—°íƒ€ ë°©ì§€ë¥¼ ìœ„í•´ ë¬´ì‹œí•©ë‹ˆë‹¤.")]
+    private float comboInputOpenTime = 0.3f;
+    [SerializeField, Tooltip("ì˜ˆì•½ëœ ë‹¤ìŒ ë² ê¸°ê°€ ì‹¤ì œë¡œ ì‹œì‘ë˜ëŠ” ì‹œì (ì´ˆ). Attack í´ë¦½ 1.3ì´ˆ ê¸°ì¤€")]
+    private float comboChainTime = 0.75f;
+
+    [Header("ë² ê¸° ì „ì§„ ìŠ¤í…")]
+    [SerializeField, Tooltip("ë² ë©´ì„œ ì•ìœ¼ë¡œ ë‚´ë”›ëŠ” ê±°ë¦¬(m)")]
+    private float lungeDistance = 0.8f;
+    [SerializeField, Tooltip("ì „ì§„ ìŠ¤í… ì‹œì‘ê¹Œì§€ ëŒ€ê¸° ì‹œê°„(ì´ˆ). ì¹¼ì„ íœ˜ë‘ë¥´ëŠ” íƒ€ì´ë°ì— ë§ì¶¥ë‹ˆë‹¤.")]
+    private float lungeDelay = 0.05f;
+    [SerializeField, Tooltip("ì „ì§„ ìŠ¤í…ì— ê±¸ë¦¬ëŠ” ì‹œê°„(ì´ˆ)")]
+    private float lungeDuration = 0.2f;
+
+    [Header("ìë™ ì¡°ì¤€")]
+    [SerializeField, Tooltip("ì´ ë°˜ê²½ ì•ˆì˜ Enemy íƒœê·¸ ëŒ€ìƒ ìª½ìœ¼ë¡œ ë² ê¸° ë°©í–¥ì„ ë³´ì •í•©ë‹ˆë‹¤. 0ì´ë©´ ì‚¬ìš©í•˜ì§€ ì•ŠìŠµë‹ˆë‹¤.")]
+    private float autoAimRadius = 3f;
+    [SerializeField, Range(0f, 360f), Tooltip("ì…ë ¥ ë°©í–¥(ì—†ìœ¼ë©´ ì •ë©´) ê¸°ì¤€ìœ¼ë¡œ ë³´ì •í•  ìˆ˜ ìˆëŠ” ê°ë„")]
+    private float autoAimAngle = 120f;
+    [SerializeField, Tooltip("ì „ì§„ ìŠ¤í…ì´ ëŒ€ìƒì—ê²Œ ì´ ê±°ë¦¬(m) ì´ë‚´ë¡œëŠ” íŒŒê³ ë“¤ì§€ ì•ŠìŠµë‹ˆë‹¤.")]
+    private float autoAimStopDistance = 1.2f;
+    [SerializeField] private LayerMask autoAimLayers = ~0;
+
+    [Header("í•„ë“œ ì„ ì œê³µê²©")]
+    [SerializeField, Tooltip("í•„ë“œ ë² ê¸°ë¡œ ëª¬ìŠ¤í„°ë¥¼ ë§íˆë©´ ì•„êµ°ì´ ë¨¼ì € í–‰ë™í•˜ëŠ” ì „íˆ¬ë¥¼ ì‹œì‘í•©ë‹ˆë‹¤.")]
+    private bool enableFieldStrike = true;
+    [SerializeField, Tooltip("ë² ê¸° ì‹œì‘ í›„ íƒ€ê²© íŒì •ì´ ì¼œì§€ëŠ” ì‹œì (ì´ˆ). Attack í´ë¦½ì—ì„œ ì¹¼ì´ ë‚˜ê°€ëŠ” ìˆœê°„ì— ë§ì¶¥ë‹ˆë‹¤.")]
+    private float fieldHitStartTime = 0.2f;
+    [SerializeField, Tooltip("íƒ€ê²© íŒì •ì´ êº¼ì§€ëŠ” ì‹œì (ì´ˆ)")]
+    private float fieldHitEndTime = 0.6f;
+    [SerializeField, Tooltip("íƒ€ê²© íŒì • êµ¬ì˜ ë°˜ì§€ë¦„(m)")]
+    private float fieldHitRadius = 1.0f;
+    [SerializeField, Tooltip("íƒ€ê²© íŒì • êµ¬ì˜ ì¤‘ì‹¬: ìºë¦­í„° ì •ë©´ìœ¼ë¡œ ì´ ê±°ë¦¬(m)")]
+    private float fieldHitForward = 1.0f;
+    [SerializeField, Tooltip("íƒ€ê²© íŒì • êµ¬ì˜ ì¤‘ì‹¬ ë†’ì´(m)")]
+    private float fieldHitHeight = 1.0f;
+
+    [Header("ì¹¼ ë„£ê¸° (ì—°ì¶œ)")]
+    [SerializeField] private float sheatheFadeTime = 0.15f;
+    [SerializeField, Tooltip("ì¼œë©´ ë©ˆì¶° ì„œ ìˆì„ ë•Œë§Œ ì¹¼ì„ ë„£ìŠµë‹ˆë‹¤. ë„ë©´ ì´ë™ ì¤‘ì´ë¼ë„ ì‹œê°„ì´ ë˜ë©´ ë©ˆì¶”ê³  ë„£ìŠµë‹ˆë‹¤.")]
+    private bool sheatheOnlyWhenIdle = true;
+    [SerializeField, Tooltip("ì¼œë©´ ì¹¼ ë„£ëŠ” ë„ì¤‘ ì´ë™Â·ì í”„Â·ê³µê²©ìœ¼ë¡œ ì·¨ì†Œí•  ìˆ˜ ìˆìŠµë‹ˆë‹¤. ë„ë©´ ë„£ê¸° ì—°ì¶œì´ ëê¹Œì§€ ì¬ìƒë©ë‹ˆë‹¤.")]
+    private bool allowSheatheCancel = false;
+    [SerializeField, Tooltip("ì¹¼ ë„£ê¸°ë¥¼ ì·¨ì†Œí•  ë•Œ Locomotionìœ¼ë¡œ ëŒì•„ê°€ëŠ” ë¸”ë Œë“œ ì‹œê°„")]
+    private float sheatheCancelFadeTime = 0.15f;
+
+    [Header("ì•ˆì „ì¥ì¹˜")]
+    [SerializeField, Tooltip("ì•¡ì…˜ì„ ìš”ì²­í–ˆëŠ”ë° ì´ ì‹œê°„ ì•ˆì— ì• ë‹ˆë©”ì´í„°ê°€ ì•¡ì…˜ ìƒíƒœë¡œ ë“¤ì–´ê°€ì§€ ì•Šìœ¼ë©´ ê°•ì œë¡œ ì¢…ë£Œí•©ë‹ˆë‹¤.")]
+    private float actionConfirmTimeout = 0.3f;
+    [SerializeField, Tooltip("ì–´ë–¤ ì´ìœ ë¡œë“  í•œ ë™ì‘(ë½‘ê¸°Â·ë² ê¸°Â·ë„£ê¸°)ì´ ì´ ì‹œê°„(ì´ˆ)ì„ ë„˜ê¸°ë©´ ê°•ì œë¡œ ëëƒ…ë‹ˆë‹¤. ì´ë™ì´ ì˜ì›íˆ ì ê¸°ì§€ ì•Šê²Œ í•˜ëŠ” ì¥ì¹˜")]
+    private float maxActionDuration = 4f;
+
+    private PlayerDataSO m_cData;
+    private PlayerAniController m_ani;
+    private PlayerInputController m_input;
+    private PlayerMoveController m_move;
+
+    private CombatAction m_action = CombatAction.None;
+    private float m_actionElapsed;
+    private bool m_actionConfirmed;
+    private bool m_attackQueued;
+    private float m_armedIdleTime;
+    private bool m_fallbackArmed; // WeaponControllerê°€ ì—†ëŠ” ìºë¦­í„°ìš© ë¬´ì¥ ìƒíƒœ
+    private bool m_swingHitDone;  // í•œ ë²ˆ íœ˜ë‘ë¥¼ ë•Œ íƒ€ê²©ì€ í•œ ë²ˆë§Œ
+
+    private readonly Collider[] m_aimBuffer = new Collider[16];
+
+    public CombatAction CurrentAction => m_action;
+    public bool IsBusy => m_action != CombatAction.None;
+
+    /// <summary>ì¹¼ì´ ì‹¤ì œë¡œ ì†ì— ìˆëŠ”ì§€. WeaponController(ì• ë‹ˆë©”ì´ì…˜ ì´ë²¤íŠ¸)ê°€ ê¸°ì¤€ì…ë‹ˆë‹¤.</summary>
+    public bool IsArmed
+    {
+        get
+        {
+            WeaponController weapon = m_ani != null ? m_ani.Weapon : null;
+            return weapon != null ? weapon.IsDrawn : m_fallbackArmed;
+        }
+    }
 
     private void Awake()
     {
-        // 1. °ÔÀÓ ½ÃÀÛ ½Ã ÇÊ¿äÇÑ ÄÄÆ÷³ÍÆ®µéÀ» ¹Ì¸® Ã£¾Æ º¯¼ö¿¡ ´ã¾ÆµÓ´Ï´Ù (¼º´É ÃÖÀûÈ­ ¹× ÂüÁ¶ È®º¸).
-        m_aniController = GetComponent<PlayerAniController>();
-        m_inputController = GetComponent<PlayerInputController>();
-        m_cc = GetComponent<CharacterController>();
+        m_ani = GetComponent<PlayerAniController>();
+        m_input = GetComponent<PlayerInputController>();
+        m_move = GetComponent<PlayerMoveController>();
     }
 
+    /// <summary>PartyManagerê°€ ìºë¦­í„°ë¥¼ ë°”ê¿€ ë•Œ í˜¸ì¶œí•©ë‹ˆë‹¤. ìƒˆ ìºë¦­í„°ëŠ” í•­ìƒ ì¹¼ì§‘ ìƒíƒœì—ì„œ ì‹œì‘í•©ë‹ˆë‹¤.</summary>
     public void Setup(PlayerDataSO data)
     {
         m_cData = data;
-
-        // µ¥ÀÌÅÍ°¡ Á¤»óÀûÀ¸·Î Àü´ŞµÇÁö ¾Ê¾Ò´Ù¸é ¿¡·¯¸¦ Ãâ·ÂÇÕ´Ï´Ù.
-        if (m_cData == null)
-        {
-            Debug.LogError("PlayerCombatController¿¡ ¿Ã¹Ù¸¥ µ¥ÀÌÅÍ°¡ ÁÖÀÔµÇÁö ¾Ê¾Ò½À´Ï´Ù.");
-        }
+        if (m_cData == null) Debug.LogError("[PlayerCombatController] ì˜¬ë°”ë¥¸ PlayerDataSOê°€ ì „ë‹¬ë˜ì§€ ì•Šì•˜ìŠµë‹ˆë‹¤.", this);
+        ResetCombatState();
     }
 
+    public void ResetCombatState()
+    {
+        m_action = CombatAction.None;
+        m_attackQueued = false;
+        m_armedIdleTime = 0f;
+        m_fallbackArmed = false;
+        if (m_move != null) m_move.EndAction();
+    }
+
+    // ==========================================
+    // [1] ë©”ì¸ ë£¨í”„
+    // ==========================================
     private void Update()
     {
-        // µ¥ÀÌÅÍ°¡ ¾ÆÁ÷ ¼¼ÆÃµÇÁö ¾Ê¾Ò´Ù¸é ¾Æ·¡ ·ÎÁ÷À» ½ÇÇàÇÏÁö ¾Ê°í °Ç³Ê¶İ´Ï´Ù.
-        if (m_cData == null) return;
+        if (m_cData == null || m_move == null) return;
 
-        // ¸Å ÇÁ·¹ÀÓ¸¶´Ù °ø°İ Å°°¡ ´­·È´ÂÁö °Ë»çÇÏ°í, ºñÀüÅõ ½Ã ¹«±â¸¦ Áı¾î³Ö´Â Å¸ÀÌ¸Ó¸¦ °ü¸®ÇÕ´Ï´Ù.
+        // ì•ˆì „ì¥ì¹˜ 1: ì¹¼ ë™ì‘ì´ ì—†ëŠ”ë° ì´ë™ ì ê¸ˆë§Œ ë‚¨ì•„ ìˆìœ¼ë©´ í’‰ë‹ˆë‹¤. (ì´ë™ì´ ì˜ì›íˆ ë§‰íˆì§€ ì•Šê²Œ)
+        if (m_action == CombatAction.None && m_move.IsActionLocked)
+        {
+            Debug.LogWarning("[PlayerCombatController] ì¹¼ ë™ì‘ì´ ì—†ëŠ”ë° ì´ë™ì´ ì ê²¨ ìˆì–´ í’€ì—ˆìŠµë‹ˆë‹¤.", this);
+            m_move.EndAction();
+        }
+
+        if (!m_ani.HasWeaponActions)
+        {
+            // ì•ˆì „ì¥ì¹˜ 2: ë™ì‘ ë„ì¤‘ ì• ë‹ˆë©”ì´í„°ë¥¼ ì“¸ ìˆ˜ ì—†ê²Œ ëìœ¼ë©´ ë™ì‘ì„ ëëƒ…ë‹ˆë‹¤.
+            if (m_action != CombatAction.None)
+            {
+                Debug.LogWarning($"[PlayerCombatController] {m_action} ë„ì¤‘ ì• ë‹ˆë©”ì´í„°ë¥¼ ì“¸ ìˆ˜ ì—†ì–´ ë™ì‘ì„ ëëƒˆìŠµë‹ˆë‹¤.", this);
+                FinishAction();
+            }
+            // ë¬´ê¸° ëª¨ì…˜ì´ ì—†ëŠ” ìºë¦­í„°: ì…ë ¥ë§Œ ë²„ë ¤ì„œ ë‚˜ì¤‘ì— êµì²´í–ˆì„ ë•Œ ë¬µì€ ì…ë ¥ì´ ë°œë™í•˜ì§€ ì•Šê²Œ í•©ë‹ˆë‹¤.
+            m_input.TryConsumeAttack(attackBufferTime);
+            return;
+        }
+
+        if (m_action != CombatAction.None) TickAction();
         HandleAttackInput();
-        ManageCombatState();
+        TickAutoSheathe();
     }
 
-    /// <summary>
-    /// ÀÎÇ² ÄÁÆ®·Ñ·¯¿¡¼­ µé¾î¿Â °ø°İ ½ÅÈ£¸¦ Ã³¸®ÇÕ´Ï´Ù.
-    /// </summary>
+    private void TickAction()
+    {
+        m_actionElapsed += Time.deltaTime;
+
+        // ì•ˆì „ì¥ì¹˜ 3: ì–´ë–¤ ì´ìœ ë¡œë“  ë™ì‘ì´ ë¹„ì •ìƒì ìœ¼ë¡œ ê¸¸ì–´ì§€ë©´ ëëƒ…ë‹ˆë‹¤. (ê°€ì¥ ê¸´ ì¹¼ ë„£ê¸° ëª¨ì…˜ë„ 2ì´ˆ ì•ˆíŒ)
+        if (m_actionElapsed > maxActionDuration)
+        {
+            Debug.LogWarning($"[PlayerCombatController] {m_action}ì´(ê°€) {maxActionDuration}ì´ˆê°€ ì§€ë‚˜ë„ ëë‚˜ì§€ ì•Šì•„ ê°•ì œë¡œ ëëƒˆìŠµë‹ˆë‹¤. " +
+                             $"(ì• ë‹ˆë©”ì´í„° ì•¡ì…˜ ìƒíƒœ í™•ì¸ë¨: {m_actionConfirmed}, ì§€ê¸ˆ ì•¡ì…˜ ìƒíƒœ: {m_ani.IsInActionState()}, timeScale {Time.timeScale})", this);
+            FinishAction();
+            return;
+        }
+
+        // ì• ë‹ˆë©”ì´í„°ê°€ ì•¡ì…˜ ìƒíƒœì— ë“¤ì–´ê°„ ê²ƒì„ í™•ì¸í•œ ë’¤, ë¹ ì ¸ë‚˜ê°€ë©´ ì•¡ì…˜ ì¢…ë£Œ
+        if (m_ani.IsInActionState()) m_actionConfirmed = true;
+        else if (m_actionConfirmed || m_actionElapsed > actionConfirmTimeout)
+        {
+            FinishAction();
+            return;
+        }
+
+        switch (m_action)
+        {
+            case CombatAction.Attacking:
+                if (enableFieldStrike && !m_swingHitDone && m_actionElapsed >= fieldHitStartTime && m_actionElapsed <= fieldHitEndTime)
+                    TryFieldStrike();
+
+                if (m_attackQueued && m_actionElapsed >= comboChainTime)
+                {
+                    if (m_move.IsGrounded) StartAttack();
+                    else m_attackQueued = false;
+                }
+                break;
+
+            case CombatAction.Sheathing:
+                // (ì˜µì…˜) ì¹¼ì„ ë„£ëŠ” ë„ì¤‘ ì›€ì§ì´ê±°ë‚˜ ì í”„í•˜ë©´ ì·¨ì†Œí•˜ê³  ì¡°ì‘ì„ ëŒë ¤ì¤ë‹ˆë‹¤.
+                if (allowSheatheCancel && (m_input.HasMoveInput || m_input.IsJumpBuffered(m_move.JumpBufferTime)))
+                    CancelSheathe();
+                break;
+        }
+    }
+
     private void HandleAttackInput()
     {
-        // ÀÎÇ² ÄÄÆ÷³ÍÆ®°¡ Á¸ÀçÇÏ°í, °ø°İ Å°°¡ ÀÔ·ÂµÈ »óÅÂ(True)ÀÎÁö È®ÀÎÇÕ´Ï´Ù.
-        if (m_inputController != null && m_inputController.AttackTriggered)
+        // ê³µì¤‘ì—ì„œëŠ” ì…ë ¥ì„ ì†Œë¹„í•˜ì§€ ì•Šê³  ë‚¨ê²¨ ë‘¡ë‹ˆë‹¤. â†’ ì°©ì§€ ì§ì „ì— ëˆ„ë¥¸ ê³µê²©ì´ ì°©ì§€í•˜ìë§ˆì ë‚˜ê°
+        if (!m_move.IsGrounded) return;
+        if (!m_input.TryConsumeAttack(attackBufferTime)) return;
+
+        switch (m_action)
         {
-            // ÇöÀç ¹ßµµ, °ø°İ, ³³µµ µî ÀüÅõ ¾×¼Ç ¾Ö´Ï¸ŞÀÌ¼ÇÀÌ Àç»ı ÁßÀÎÁö È®ÀÎÇÕ´Ï´Ù.
-            bool isCombatAction = m_aniController != null && m_aniController.IsPlayingCombatAction();
+            case CombatAction.None:
+                if (IsArmed) StartAttack();
+                else StartDraw();
+                break;
 
-            // °øÁß¿¡ ¶° ÀÖÁö ¾Ê°í ¹Ù´Ú¿¡ ¾ÈÁ¤ÀûÀ¸·Î ¼­ ÀÖÀ» ¶§¸¸ ÀüÅõ ¾×¼ÇÀ» Çã¿ëÇÕ´Ï´Ù.
-            if (m_cc != null && m_cc.isGrounded && !isCombatAction)
-            {
-                combatTimer = 0f; // »õ·Î¿î Çàµ¿À» ÇßÀ¸¹Ç·Î ¹«±â ÀÚµ¿ ³³µµ Å¸ÀÌ¸Ó¸¦ 0À¸·Î ÃÊ±âÈ­ÇÕ´Ï´Ù.
+            case CombatAction.Drawing:
+                // ë½‘ê¸° ì—°ì¶œì€ ëŠì§€ ì•Šê³ , ëë‚œ ë’¤ ë² ê¸°ë¥¼ ì‹¤í–‰í•˜ë„ë¡ ì˜ˆì•½ë§Œ í•©ë‹ˆë‹¤.
+                if (bufferAttackDuringDraw) m_attackQueued = true;
+                break;
 
-                // ¹«±â¸¦ ¾ÆÁ÷ ¾È ²¨³½ »óÅÂ¶ó¸é
-                if (!isArmed)
-                {
-                    isArmed = true; // ¹«±â¸¦ µç »óÅÂ·Î º¯°æÇÕ´Ï´Ù.
-                    if (m_aniController != null) m_aniController.PlayDrawWeapon(); // ¹ßµµ(¹«±â »Ì±â) ¾Ö´Ï¸ŞÀÌ¼ÇÀ» Àç»ıÇÕ´Ï´Ù.
-                }
-                else
-                {
-                    // ÀÌ¹Ì ¹«±â¸¦ µé°í ÀÖ´Â »óÅÂ¶ó¸é
-                    if (m_aniController != null) m_aniController.PlayAttack(); // °ğ¹Ù·Î °ø°İ ¾Ö´Ï¸ŞÀÌ¼ÇÀ» ½ÇÇàÇÕ´Ï´Ù.
-                }
-            }
+            case CombatAction.Attacking:
+                if (m_actionElapsed >= comboInputOpenTime) m_attackQueued = true;
+                break;
 
-            // ÀÔ·Â¹ŞÀº °ø°İ ½ÅÈ£¸¦ Ã³¸®ÇßÀ¸¹Ç·Î Áï½Ã false·Î ÃÊ±âÈ­ÇÏ¿©, ´ÙÀ½ Å¬¸¯ Àü±îÁö Áßº¹ ½ÇÇàµÇ´Â °ÍÀ» ¸·½À´Ï´Ù.
-            m_inputController.AttackTriggered = false;
+            case CombatAction.Sheathing:
+                // ì·¨ì†Œë¥¼ í—ˆìš©í•œ ê²½ìš°ì—ë§Œ: ì•„ì§ ì¹¼ì´ ì†ì— ìˆìœ¼ë©´ ë°”ë¡œ ë² ê³ , ì´ë¯¸ ë„£ì—ˆìœ¼ë©´ ë‹¤ì‹œ ë½‘ìŠµë‹ˆë‹¤.
+                if (!allowSheatheCancel) break;
+                if (IsArmed) StartAttack();
+                else StartDraw();
+                break;
         }
     }
+
+    private void TickAutoSheathe()
+    {
+        if (m_action != CombatAction.None || !IsArmed)
+        {
+            m_armedIdleTime = 0f;
+            return;
+        }
+
+        m_armedIdleTime += Time.deltaTime;
+
+        if (m_armedIdleTime < m_cData.startBattleTime || !m_move.IsGrounded) return;
+
+        // ê¸°ë³¸ê°’: ì´ë™ ì¤‘ì—ëŠ” ê¸°ë‹¤ë ¸ë‹¤ê°€ ë©ˆì¶° ì„°ì„ ë•Œ ë„£ìŠµë‹ˆë‹¤. (ë‹¬ë¦¬ë‹¤ê°€ ê°‘ìê¸° ë©ˆì¶° ì„œì§€ ì•Šê²Œ)
+        bool standingStill = !m_input.HasMoveInput && m_move.CurrentHorizontalSpeed < 0.2f;
+        if (!sheatheOnlyWhenIdle || standingStill) StartSheathe();
+    }
+
+    // ==========================================
+    // [2] ì•¡ì…˜ ì‹œì‘ / ì¢…ë£Œ
+    // ==========================================
+    private void BeginActionState(CombatAction action)
+    {
+        m_action = action;
+        m_actionElapsed = 0f;
+        m_actionConfirmed = false;
+        m_armedIdleTime = 0f;
+    }
+
+    private void StartDraw()
+    {
+        BeginActionState(CombatAction.Drawing);
+        m_attackQueued = false; // ì²« ì…ë ¥ì€ ë½‘ê¸°ë§Œ. ë² ê¸°ëŠ” ë‹¤ìŒ ì…ë ¥ë¶€í„°
+
+        m_ani.PlayAction(PlayerAniController.ActionType.DrawSword, drawFadeTime);
+        m_move.BeginAction(ResolveAttackFacing(out _));
+    }
+
+    private void StartAttack()
+    {
+        BeginActionState(CombatAction.Attacking);
+        m_attackQueued = false;
+        m_swingHitDone = false;
+
+        Vector3 facing = ResolveAttackFacing(out float targetDistance);
+
+        // ëŒ€ìƒì´ ê°€ê¹Œìš°ë©´ íŒŒê³ ë“¤ì§€ ì•Šë„ë¡ ì „ì§„ ê±°ë¦¬ë¥¼ ì¤„ì…ë‹ˆë‹¤.
+        float distance = lungeDistance;
+        if (targetDistance < float.PositiveInfinity)
+            distance = Mathf.Clamp(targetDistance - autoAimStopDistance, 0f, lungeDistance);
+
+        m_ani.PlayAction(PlayerAniController.ActionType.Attack, attackFadeTime);
+        m_move.BeginAction(facing, distance, lungeDuration, lungeDelay);
+    }
+
+    private void StartSheathe()
+    {
+        BeginActionState(CombatAction.Sheathing);
+        m_attackQueued = false;
+
+        m_ani.PlayAction(PlayerAniController.ActionType.PutSword, sheatheFadeTime);
+        m_move.BeginAction(transform.forward);
+    }
+
+    private void CancelSheathe()
+    {
+        m_ani.ReturnToLocomotion(sheatheCancelFadeTime);
+        m_action = CombatAction.None;
+        m_armedIdleTime = 0f;
+        m_move.EndAction();
+    }
+
+    private void FinishAction()
+    {
+        CombatAction finished = m_action;
+        m_action = CombatAction.None;
+        m_move.EndAction();
+
+        // ì• ë‹ˆë©”ì´ì…˜ ì´ë²¤íŠ¸ê°€ ì—†ê±°ë‚˜ ì´ë²¤íŠ¸ ì „ì— ëŠê²¼ì„ ë•Œ ì¹¼ í‘œì‹œ ìƒíƒœë¥¼ ë§ì¶¥ë‹ˆë‹¤.
+        if (finished == CombatAction.Drawing && !IsArmed) SetArmed(true);
+        else if (finished == CombatAction.Sheathing && IsArmed) SetArmed(false);
+
+        // ë½‘ê¸° ì—°ì¶œì´ ëë‚¬ê³  ê·¸ ì‚¬ì´ ê³µê²©ì„ ëˆŒëŸ¬ ë’€ë‹¤ë©´ ì´ì–´ì„œ ë²±ë‹ˆë‹¤.
+        if (finished == CombatAction.Drawing && m_attackQueued && m_move.IsGrounded) StartAttack();
+        else m_attackQueued = false;
+    }
+
+    private void SetArmed(bool armed)
+    {
+        m_fallbackArmed = armed;
+        WeaponController weapon = m_ani.Weapon;
+        if (weapon != null) weapon.SetDrawn(armed);
+    }
+
+    // ==========================================
+    // [3] í•„ë“œ ì„ ì œê³µê²©
+    // ==========================================
+    private Vector3 FieldHitCenter => transform.position + transform.forward * fieldHitForward + Vector3.up * fieldHitHeight;
 
     /// <summary>
-    /// °ø°İ ÈÄ ÀÏÁ¤ ½Ã°£ÀÌ Áö³ª¸é ¹«±â¸¦ ÀÚµ¿À¸·Î Áı¾î³Ö´Â ·ÎÁ÷ÀÔ´Ï´Ù.
+    /// íœ˜ë‘ë¥´ëŠ” ë™ì•ˆ ì •ë©´ì˜ íŒì • êµ¬ ì•ˆì— ëª¬ìŠ¤í„°ê°€ ìˆìœ¼ë©´ ì„ ì œê³µê²© ì „íˆ¬ë¥¼ ì‹œì‘í•©ë‹ˆë‹¤.
+    /// ì „íˆ¬ í›„ì—ëŠ” ì´ ìë¦¬ë¡œ ëŒì•„ì˜¤ê³ , ì´ê¸°ë©´ ê·¸ ëª¬ìŠ¤í„°ëŠ” í•„ë“œì—ì„œ ì‚¬ë¼ì§‘ë‹ˆë‹¤.
     /// </summary>
-    private void ManageCombatState()
+    private void TryFieldStrike()
     {
-        // ¹«±â¸¦ µé°í ÀÖ´Â »óÅÂÀÏ ¶§¸¸ Å¸ÀÌ¸Ó¸¦ ÀÛµ¿½ÃÅµ´Ï´Ù.
-        if (isArmed)
+        if (GameManager.Instance == null) return;
+
+        int count = Physics.OverlapSphereNonAlloc(FieldHitCenter, fieldHitRadius, m_aimBuffer, autoAimLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
         {
-            combatTimer += Time.deltaTime; // °ÔÀÓ ½Ã°£ÀÌ Èå¸§¿¡ µû¶ó Å¸ÀÌ¸Ó¿¡ ½Ã°£À» ´©ÀûÇÕ´Ï´Ù.
+            Collider col = m_aimBuffer[i];
+            if (!col.CompareTag("Enemy")) continue;
 
-            // ´©ÀûµÈ ½Ã°£ÀÌ µ¥ÀÌÅÍ¿¡ Á¤ÀÇµÈ ÀüÅõ À¯Áö ½Ã°£(startBattleTime) ÀÌ»óÀÌ µÇ¸é
-            if (combatTimer >= m_cData.startBattleTime)
-            {
-                isArmed = false;   // ºñÀüÅõ »óÅÂ·Î ÀüÈ¯ÇÕ´Ï´Ù.
-                combatTimer = 0f;  // Å¸ÀÌ¸Ó¸¦ ÃÊ±âÈ­ÇÕ´Ï´Ù.
+            EnemyController enemy = col.GetComponentInParent<EnemyController>();
+            if (enemy == null || enemy.m_eData == null) continue;
 
-                // ³³µµ(¹«±â Áı¾î³Ö±â) ¾Ö´Ï¸ŞÀÌ¼ÇÀ» Àç»ıÇÕ´Ï´Ù.
-                if (m_aniController != null) m_aniController.PlayPutWeapon();
-            }
+            m_swingHitDone = true;
+            GameManager.Instance.StartBattleTransition(enemy, transform, true);
+            return;
         }
     }
+
+    // ==========================================
+    // [4] ë°©í–¥ ê²°ì • (ì…ë ¥ ë°©í–¥ + ìë™ ì¡°ì¤€)
+    // ==========================================
+    /// <summary>
+    /// ë² ëŠ” ë°©í–¥ì„ ì •í•©ë‹ˆë‹¤. ìš°ì„ ìˆœìœ„: ê·¼ì²˜ ì  â†’ ì´ë™ ì…ë ¥ ë°©í–¥ â†’ í˜„ì¬ ì •ë©´.
+    /// targetDistance: ì ì„ ì°¾ì•˜ìœ¼ë©´ ê·¸ ê±°ë¦¬, ì—†ìœ¼ë©´ PositiveInfinity
+    /// </summary>
+    private Vector3 ResolveAttackFacing(out float targetDistance)
+    {
+        targetDistance = float.PositiveInfinity;
+
+        Vector3 desired = m_move.GetDesiredMoveDirection();
+        if (desired == Vector3.zero)
+        {
+            desired = transform.forward;
+            desired.y = 0f;
+            desired.Normalize();
+        }
+
+        if (autoAimRadius <= 0f) return desired;
+
+        Vector3 origin = transform.position;
+        int count = Physics.OverlapSphereNonAlloc(origin, autoAimRadius, m_aimBuffer, autoAimLayers, QueryTriggerInteraction.Ignore);
+        float minDot = Mathf.Cos(autoAimAngle * 0.5f * Mathf.Deg2Rad);
+        float bestScore = float.PositiveInfinity;
+        Vector3 bestDirection = desired;
+
+        for (int i = 0; i < count; i++)
+        {
+            Collider col = m_aimBuffer[i];
+            if (!col.CompareTag("Enemy")) continue;
+
+            Vector3 toTarget = col.transform.position - origin;
+            toTarget.y = 0f;
+            float distance = toTarget.magnitude;
+            if (distance < 0.01f) continue;
+
+            Vector3 direction = toTarget / distance;
+            float dot = Vector3.Dot(desired, direction);
+            if (dot < minDot) continue;
+
+            // ê°€ê¹ê³ , ì…ë ¥ ë°©í–¥ê³¼ ë¹„ìŠ·í• ìˆ˜ë¡ ìš°ì„ 
+            float score = distance * (2f - dot);
+            if (score < bestScore)
+            {
+                bestScore = score;
+                bestDirection = direction;
+                targetDistance = distance;
+            }
+        }
+
+        return bestDirection;
+    }
+
+#if UNITY_EDITOR
+    private void OnDrawGizmosSelected()
+    {
+        if (autoAimRadius > 0f)
+        {
+            Gizmos.color = new Color(1f, 0.4f, 0.2f, 0.6f);
+            Gizmos.DrawWireSphere(transform.position, autoAimRadius);
+        }
+        if (enableFieldStrike)
+        {
+            Gizmos.color = new Color(1f, 0.1f, 0.1f, 0.8f); // ì„ ì œê³µê²© íƒ€ê²© ë²”ìœ„
+            Gizmos.DrawWireSphere(FieldHitCenter, fieldHitRadius);
+        }
+    }
+#endif
 }

@@ -1,24 +1,32 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.UI;
 using TMPro;
 using DG.Tweening;
-using UnityEngine.SceneManagement; // [Ãß°¡] ¾À ÀüÈ¯À» À§ÇØ ¹İµå½Ã ÇÊ¿äÇÕ´Ï´Ù.
+using UnityEngine.SceneManagement;
 
+/// <summary>
+/// ì „íˆ¬ í™”ë©´ UI ì „ì²´ë¥¼ ê´€ë¦¬í•©ë‹ˆë‹¤.
+///  - ì¸íŠ¸ë¡œ(ê²½ê³  ë¬¸êµ¬ ê¹œë¹¡ì„, ëª¬ìŠ¤í„° ì´ë¦„ íƒ€ì´í•‘)
+///  - í–‰ë™ íŒ¨ë„(ê³µê²©/ìŠ¤í‚¬ â†” íšŒí”¼/íŒ¨ë§ ë²„íŠ¼ ì „í™˜), ì•ˆë‚´ ë¬¸êµ¬, í„´ ìˆœì„œ ì´ˆìƒí™”
+///    ë²„íŠ¼ ì—°ê²°ì€ OpenPlayerCommands / BindDefenseCommandsë¡œë§Œ í•©ë‹ˆë‹¤. (ì»¨íŠ¸ë¡¤ëŸ¬ê°€ ë²„íŠ¼ì„ ì§ì ‘ ë§Œì§€ì§€ ì•ŠìŒ)
+///  - ì  HP ë°” (TrackEnemyë¡œ ì§€ì •í•œ ì  í•œ ëª…ì„ í‘œì‹œ), ìŠ¹ë¦¬/íŒ¨ë°° íŒ¨ë„ê³¼ ì”¬ ì´ë™ ë²„íŠ¼
+/// </summary>
 public class BattleUIManager : MonoBehaviour
 {
     public static BattleUIManager Instance { get; private set; }
 
-    [Header("ÀüÅõ ½ÃÀÛ ÆĞ³Î UI")]
+    [Header("ì „íˆ¬ ì‹œì‘ íŒ¨ë„ UI")]
     public GameObject IntroPanel;
     public TextMeshProUGUI[] warningTexts;
     public TextMeshProUGUI monsterNameText;
 
-    [Header("¿¬Ãâ ¼³Á¤")]
+    [Header("ì—°ì¶œ ì„¤ì •")]
     public float blinkSpeed = 5f;
 
-    [Header("ÆĞ³Î UI")]
+    [Header("íŒ¨ë„ UI")]
     [SerializeField] GameObject TurnPanel;
     [SerializeField] GameObject GamePanel;
     [SerializeField] GameObject VictoryPanel;
@@ -28,33 +36,66 @@ public class BattleUIManager : MonoBehaviour
     [SerializeField] Button btn_retry;
     public PlayerStatusUI[] playerStatusUIs;
 
-    [Header("Àû Ã¼·Â¹Ù UI")]
+    [Header("ì  ì²´ë ¥ë°” UI")]
     [SerializeField] Slider EnemyHPBar;
+    [SerializeField] GameObject enemyHealthPanel;
+    [SerializeField] TextMeshProUGUI enemyNameReadout;
+    [SerializeField] TextMeshProUGUI enemyHpReadout;
+    [SerializeField] TextMeshProUGUI turnPhaseReadout;
 
-    [Header("¾×¼Ç ¹öÆ°")]
-    public Button btn_attack;
-    public Button btn_skill;
-    public Button btn_evasion;
-    public Button btn_parrying;
+    private GameObject EnemyHealthRoot => enemyHealthPanel != null
+        ? enemyHealthPanel : EnemyHPBar != null ? EnemyHPBar.gameObject : null;
 
-    [Header("ÅÏ ¿À´õ UI ¼³Á¤")]
+    [Header("ì•¡ì…˜ ë²„íŠ¼")]
+    [SerializeField] private Button btn_attack;
+    [SerializeField] private Button btn_skill;
+    [SerializeField] private Button btn_evasion;
+    [SerializeField] private Button btn_parrying;
+
+    [Header("í„´ ì˜¤ë” UI ì„¤ì •")]
     public GameObject turnSlotPrefab;
     public Transform turnSlotParent;
 
-    [Header("ÀüÅõ ¾Ë¸² UI")]
+    [Header("ì „íˆ¬ ì•Œë¦¼ UI")]
     public GameObject actionNotificationPanel;
     public TextMeshProUGUI actionNotificationText;
 
-    private readonly float[] alphaLevels = { 1.0f, 0.8f, 0.6f, 0.4f, 0.2f };
+    [Header("ìŠ¤í‚¬ íƒ€ì´ë°")]
+    [SerializeField] private BattleSkillTimingUI skillTiming;
+    internal BattleSkillTimingUI SkillTiming => skillTiming;
+
+    [SerializeField] private BattleSkillMenu skillMenu;
+    internal BattleSkillMenu SkillMenu => skillMenu;
+
+    internal void OpenSkillMenu(UnitController unit, System.Action<int> select)
+    {
+        if (skillMenu == null || skillMenu.IsOpen) return;
+        TurnPanel.transform.DOKill();
+        TurnPanel.SetActive(false);
+        skillMenu.Open(unit, select);
+    }
+
+    private readonly float[] alphaLevels = { 1.0f, 0.92f, 0.84f, 0.76f, 0.68f };
     private List<Image> spawnedPortraitSlots = new List<Image>();
+    private UnitController m_trackedEnemy;
 
     // ==========================================
-    // [1] ÃÊ±âÈ­
+    // [1] ì´ˆê¸°í™”
     // ==========================================
     private void Awake()
     {
-        if (Instance == null) Instance = this;
+        if (Instance == null)
+        {
+            Instance = this;
+            HideEnemyHPBar();
+            if (EnemyHPBar != null) EnemyHPBar.onValueChanged.AddListener(RefreshEnemyHpReadout);
+        }
         else Destroy(gameObject);
+    }
+
+    private void OnDestroy()
+    {
+        if (m_trackedEnemy != null) m_trackedEnemy.HealthChanged -= OnTrackedEnemyHealthChanged;
     }
 
     private void Start()
@@ -64,42 +105,44 @@ public class BattleUIManager : MonoBehaviour
         if (GamePanel != null) GamePanel.SetActive(false);
         if (TurnPanel != null) TurnPanel.SetActive(false);
         if (actionNotificationPanel != null) actionNotificationPanel.SetActive(false);
-        if (EnemyHPBar != null) EnemyHPBar.gameObject.SetActive(false); // ÃÊ±â ½ÃÀÛ ½Ã Àû Ã¼·Â¹Ù ¼û±è
 
-        // [Ãß°¡] ½ÃÀÛ ½Ã ½Â¸®/ÆĞ¹è ÆĞ³Î ºñÈ°¼ºÈ­
         if (VictoryPanel != null) VictoryPanel.SetActive(false);
         if (DefeatPanel != null) DefeatPanel.SetActive(false);
 
-        // [Ãß°¡] ¹öÆ° ÀÌº¥Æ® ¸®½º³Ê ¿¬°á
+        // ê²°ê³¼ íŒ¨ë„ ë²„íŠ¼: ê³„ì†í•˜ê¸°/í™ˆ â†’ í•„ë“œ, ë‹¤ì‹œ ë„ì „ â†’ ì „íˆ¬ ë‹¤ì‹œ ì‹œì‘
         if (btn_resume != null) btn_resume.onClick.AddListener(LoadFieldScene);
         if (btn_home != null) btn_home.onClick.AddListener(LoadFieldScene);
         if (btn_retry != null) btn_retry.onClick.AddListener(ReloadBattleScene);
     }
 
+    /// <summary>í„´ ìˆœì„œ ì´ˆìƒí™” ìŠ¬ë¡¯ 5ì¹¸ì„ ë¯¸ë¦¬ ë§Œë“¤ì–´ ë‘¡ë‹ˆë‹¤.</summary>
     private void InitializeTurnSlots()
     {
         if (turnSlotPrefab == null || turnSlotParent == null)
         {
-            Debug.LogError("ÅÏ ½½·Ô ÇÁ¸®ÆÕ ¶Ç´Â ºÎ¸ğ°¡ ÇÒ´çµÇÁö ¾Ê¾Ò½À´Ï´Ù.");
+            Debug.LogError("í„´ ìŠ¬ë¡¯ í”„ë¦¬íŒ¹ ë˜ëŠ” ë¶€ëª¨ê°€ í• ë‹¹ë˜ì§€ ì•Šì•˜ìŠµë‹ˆë‹¤.");
             return;
         }
 
         for (int i = 0; i < 5; i++)
         {
             GameObject slotGO = Instantiate(turnSlotPrefab, turnSlotParent);
+            if (i == 0 && slotGO.TryGetComponent<Outline>(out var currentTurnFrame))
+                currentTurnFrame.effectColor = new Color32(226, 185, 129, 255);
             Image portraitImage = slotGO.transform.GetChild(0).GetComponent<Image>();
 
             if (portraitImage != null)
             {
                 spawnedPortraitSlots.Add(portraitImage);
-                slotGO.SetActive(false); // ÃÊ±â »ı¼º ½Ã ¼û±è Ã³¸®
+                slotGO.SetActive(false); // ì´ˆê¸° ìƒì„± ì‹œ ìˆ¨ê¹€ ì²˜ë¦¬
             }
         }
     }
 
     // ==========================================
-    // [2] ÀÎÆ®·Î ¿¬Ãâ
+    // [2] ì¸íŠ¸ë¡œ (BattleIntro íƒ€ì„ë¼ì¸ ì‹œê·¸ë„ì—ì„œ í˜¸ì¶œ)
     // ==========================================
+    /// <summary>ì¸íŠ¸ë¡œ íŒ¨ë„ì„ ì¼œê³  ê²½ê³  ë¬¸êµ¬ë¥¼ ê¹œë¹¡ì…ë‹ˆë‹¤. (enemyNameì€ í˜„ì¬ ì“°ì§€ ì•ŠìŒ â€” ì´ë¦„ì€ MonsterNameEffectì—ì„œ í‘œì‹œ)</summary>
     public void PlayBattleStartUI(string enemyName)
     {
         IntroPanel.SetActive(true);
@@ -117,6 +160,7 @@ public class BattleUIManager : MonoBehaviour
         }
     }
 
+    /// <summary>ëª¬ìŠ¤í„° ì´ë¦„ì„ í•œ ê¸€ìì”© íŠ€ì–´ë‚˜ì˜¤ë“¯ í‘œì‹œí•©ë‹ˆë‹¤.</summary>
     public void MonsterNameEffect()
     {
         if (BattleManager.Instance != null && BattleManager.Instance.EnemyUnits.Count > 0)
@@ -156,6 +200,7 @@ public class BattleUIManager : MonoBehaviour
         }
     }
 
+    /// <summary>ì¸íŠ¸ë¡œ íŒ¨ë„ì„ ë‹«ê³  ì „íˆ¬ í™”ë©´(GamePanel)ì„ ì¼­ë‹ˆë‹¤.</summary>
     public void HideBattleStartUI()
     {
         foreach (var text in warningTexts)
@@ -169,10 +214,12 @@ public class BattleUIManager : MonoBehaviour
     }
 
     // ==========================================
-    // [3] ¸ŞÀÎ ·çÇÁ UI Á¦¾î ¹× ÅÏ ¹öÆ° ½ºÀ§Äª
+    // [3] í–‰ë™ íŒ¨ë„ / í„´ ìˆœì„œ / ì•ˆë‚´ ë¬¸êµ¬
     // ==========================================
+    /// <summary>ë‚´ í„´ì´ë©´ ê³µê²©Â·ìŠ¤í‚¬ ë²„íŠ¼, ì  í„´ì´ë©´ íšŒí”¼Â·íŒ¨ë§ ë²„íŠ¼ì„ ë³´ì—¬ì¤ë‹ˆë‹¤.</summary>
     public void SwitchTurnButtons(bool isPlayerTurn)
     {
+        if (turnPhaseReadout != null) turnPhaseReadout.text = isPlayerTurn ? "YOUR TURN" : "DEFEND";
         if (btn_attack != null) btn_attack.gameObject.SetActive(isPlayerTurn);
         if (btn_skill != null) btn_skill.gameObject.SetActive(isPlayerTurn);
 
@@ -180,6 +227,39 @@ public class BattleUIManager : MonoBehaviour
         if (btn_parrying != null) btn_parrying.gameObject.SetActive(!isPlayerTurn);
     }
 
+    /// <summary>ì•„êµ° í„´: ê³µê²©Â·ìŠ¤í‚¬ ë²„íŠ¼ì„ ì´ í–‰ë™ì— ì—°ê²°í•˜ê³  í–‰ë™ íŒ¨ë„ì„ ì—½ë‹ˆë‹¤.</summary>
+    public void OpenPlayerCommands(UnityAction onAttack, UnityAction onSkill)
+    {
+        BindButton(btn_attack, onAttack, true);
+        BindButton(btn_skill, onSkill, true);
+        ShowPlayerActionUI(true, true);
+    }
+
+    /// <summary>í–‰ë™ì„ ê³¨ëì„ ë•Œ: ê³µê²©Â·ìŠ¤í‚¬ ë²„íŠ¼ì„ ë§‰ê³  í–‰ë™ íŒ¨ë„ì„ ë‹«ìŠµë‹ˆë‹¤.</summary>
+    public void ClosePlayerCommands()
+    {
+        if (skillMenu != null) skillMenu.Close();
+        if (btn_attack != null) btn_attack.interactable = false;
+        if (btn_skill != null) btn_skill.interactable = false;
+        ShowPlayerActionUI(false);
+    }
+
+    /// <summary>ì  í„´: íŒ¨ë§Â·íšŒí”¼ ë²„íŠ¼ì„ ë°©ì–´í•˜ëŠ” ì•„êµ°ì˜ í–‰ë™ì— ì—°ê²°í•©ë‹ˆë‹¤. (íŒ¨ë„ì€ EnemyBattleControllerê°€ ì—¶)</summary>
+    public void BindDefenseCommands(UnityAction onParry, UnityAction onDodge)
+    {
+        BindButton(btn_parrying, onParry, true);
+        BindButton(btn_evasion, onDodge, true);
+    }
+
+    private static void BindButton(Button button, UnityAction action, bool interactable)
+    {
+        if (button == null) return;
+        button.onClick.RemoveAllListeners();
+        if (action != null) button.onClick.AddListener(action);
+        button.interactable = interactable;
+    }
+
+    /// <summary>í–‰ë™ íŒ¨ë„ì„ ê°€ë¡œë¡œ í¼ì¹˜ê±°ë‚˜(ì—´ê¸°) ì ‘ìŠµë‹ˆë‹¤(ë‹«ê¸°).</summary>
     public void ShowPlayerActionUI(bool isOpen, bool isPlayerTurn = true)
     {
         if (TurnPanel != null)
@@ -205,6 +285,7 @@ public class BattleUIManager : MonoBehaviour
         }
     }
 
+    /// <summary>ì•ìœ¼ë¡œì˜ í–‰ë™ ìˆœì„œ ì´ˆìƒí™”ë¥¼ ê°±ì‹ í•©ë‹ˆë‹¤. ë’¤ë¡œ ê°ˆìˆ˜ë¡ íë¦¬ê²Œ í‘œì‹œí•©ë‹ˆë‹¤.</summary>
     public void UpdateTurnOrderUI(List<Sprite> turnSprites)
     {
         if (spawnedPortraitSlots.Count == 0) return;
@@ -227,6 +308,7 @@ public class BattleUIManager : MonoBehaviour
         }
     }
 
+    /// <summary>í™”ë©´ ì¤‘ì•™ ì•ˆë‚´ ë¬¸êµ¬ë¥¼ ë„ì›ë‹ˆë‹¤. (ìë™ìœ¼ë¡œ ì‚¬ë¼ì§€ì§€ ì•Šìœ¼ë¯€ë¡œ HideActionNotificationìœ¼ë¡œ ë‹«ìŒ)</summary>
     public void ShowActionNotification(string message)
     {
         if (actionNotificationPanel != null && actionNotificationText != null)
@@ -249,45 +331,68 @@ public class BattleUIManager : MonoBehaviour
     }
 
     // ==========================================
-    // [4] Àû Ã¼·Â¹Ù ¿¬µ¿ ÇÔ¼ö
+    // [4] ì  HP ë°”
     // ==========================================
-
     /// <summary>
-    /// ÀûÀÌ Ã³À½ ½ºÆùµÇ°Å³ª Å¸°ÙÀÌ º¯°æµÇ¾úÀ» ¶§ Ã¼·Â¹ÙÀÇ ÃÖ´ëÄ¡¿Í ÇöÀç ¼öÄ¡¸¦ ÃÊ±âÈ­ÇÕ´Ï´Ù.
+    /// HP ë°”ì— í‘œì‹œí•  ì ì„ ì •í•©ë‹ˆë‹¤. (ì ì´ ì—¬ëŸ¬ ë§ˆë¦¬ì—¬ë„ ë°”ëŠ” í•˜ë‚˜ â†’ ì§€ê¸ˆ ë…¸ë¦¬ëŠ” ì )
+    /// ê·¸ ì ì˜ HPê°€ ë°”ë€Œë©´ ë°”ê°€ ë”°ë¼ ê¹ì´ê³ , ì“°ëŸ¬ì§€ë©´ ìˆ¨ê¹ë‹ˆë‹¤.
     /// </summary>
-    public void SetupEnemyHPBar(float maxHP, float currentHP)
+    public void TrackEnemy(UnitController enemy)
+    {
+        if (m_trackedEnemy == enemy) return;
+        if (m_trackedEnemy != null) m_trackedEnemy.HealthChanged -= OnTrackedEnemyHealthChanged;
+        m_trackedEnemy = enemy;
+
+        if (enemy == null || enemy.currentHP <= 0)
+        {
+            HideEnemyHPBar();
+            return;
+        }
+        enemy.HealthChanged += OnTrackedEnemyHealthChanged;
+        SetupEnemyHPBar(enemy.maxHP, enemy.currentHP, enemy.unitName);
+    }
+
+    private void OnTrackedEnemyHealthChanged(UnitController enemy)
+    {
+        UpdateEnemyHPBar(enemy.currentHP);
+        if (enemy.currentHP <= 0) HideEnemyHPBar();
+    }
+
+    /// <summary>HP ë°”ë¥¼ ì¼œê³  ìµœëŒ€ì¹˜/í˜„ì¬ì¹˜ë¥¼ ë§ì¶¥ë‹ˆë‹¤.</summary>
+    private void SetupEnemyHPBar(float maxHP, float currentHP, string enemyName = null)
     {
         if (EnemyHPBar != null)
         {
-            EnemyHPBar.gameObject.SetActive(true);
+            if (enemyNameReadout != null) enemyNameReadout.text = enemyName ?? "";
+            EnemyHealthRoot.SetActive(true);
             EnemyHPBar.maxValue = maxHP;
             EnemyHPBar.value = currentHP;
+            RefreshEnemyHpReadout(EnemyHPBar.value);
         }
     }
 
-    /// <summary>
-    /// ÀûÀÌ µ¥¹ÌÁö¸¦ ÀÔ¾úÀ» ¶§ ½½¶óÀÌ´õ ¼öÄ¡¸¦ ºÎµå·´°Ô ±ğ¾ÆÁİ´Ï´Ù.
-    /// </summary>
-    public void UpdateEnemyHPBar(float currentHP)
+    /// <summary>ì ì´ ë°ë¯¸ì§€ë¥¼ ì…ìœ¼ë©´ HP ë°”ë¥¼ 0.3ì´ˆ ë™ì•ˆ ë¶€ë“œëŸ½ê²Œ ê¹ìŠµë‹ˆë‹¤.</summary>
+    private void UpdateEnemyHPBar(float currentHP)
     {
         if (EnemyHPBar != null && EnemyHPBar.gameObject.activeInHierarchy)
-        {
-            // DOTweenÀ» È°¿ëÇØ 0.3ÃÊ µ¿¾È Ã¼·Â ½½¶óÀÌ´õ°¡ ±ğÀÌ´Â Å¸°İ°¨ ¿¬Ãâ
             EnemyHPBar.DOValue(currentHP, 0.3f).SetEase(Ease.OutCubic);
-        }
     }
 
-    /// <summary>
-    /// ÀûÀÌ Á×¾ú°Å³ª ÀüÅõ°¡ ³¡³µÀ» ¶§ Ã¼·Â¹Ù¸¦ ¼û±é´Ï´Ù.
-    /// </summary>
+    /// <summary>ì ì´ ì“°ëŸ¬ì§€ë©´ HP ë°”ë¥¼ ìˆ¨ê¹ë‹ˆë‹¤.</summary>
     public void HideEnemyHPBar()
     {
-        if (EnemyHPBar != null)
-        {
-            EnemyHPBar.gameObject.SetActive(false);
-        }
+        if (EnemyHealthRoot != null) EnemyHealthRoot.SetActive(false);
     }
 
+    private void RefreshEnemyHpReadout(float hp)
+    {
+        if (enemyHpReadout != null)
+            enemyHpReadout.SetText("{0:0} / {1:0}", hp, EnemyHPBar.maxValue);
+    }
+
+    // ==========================================
+    // [5] ì „íˆ¬ ê²°ê³¼
+    // ==========================================
     public void ShowVictoryPanel()
     {
         HideAllPanels();
@@ -302,24 +407,25 @@ public class BattleUIManager : MonoBehaviour
 
     private void HideAllPanels()
     {
+        if (skillMenu != null) skillMenu.Close();
+        if (skillTiming != null) skillTiming.Cancel();
         if (IntroPanel != null) IntroPanel.SetActive(false);
         if (GamePanel != null) GamePanel.SetActive(false);
         if (TurnPanel != null) TurnPanel.SetActive(false);
         if (actionNotificationPanel != null) actionNotificationPanel.SetActive(false);
-        if (EnemyHPBar != null) EnemyHPBar.gameObject.SetActive(false);
+        HideEnemyHPBar();
         if (VictoryPanel != null) VictoryPanel.SetActive(false);
         if (DefeatPanel != null) DefeatPanel.SetActive(false);
     }
 
     private void LoadFieldScene()
     {
-        // ºôµå ¼¼ÆÃ(Build Settings)¿¡ "fieldscene"ÀÌ µî·ÏµÇ¾î ÀÖ¾î¾ß ÇÕ´Ï´Ù.
-        SceneManager.LoadScene("fieldscene");
+        SceneManager.LoadScene(SceneNames.Field);
     }
 
     private void ReloadBattleScene()
     {
-        // ÇöÀç È°¼ºÈ­µÈ ¹èÆ²¾ÀÀÇ ÀÌ¸§À» °¡Á®¿Í¼­ ´Ù½Ã ·ÎµåÇÕ´Ï´Ù.
+        // ê°™ì€ ëª¬ìŠ¤í„°ì™€ ë‹¤ì‹œ ì‹¸ì›ë‹ˆë‹¤. (ë§ˆì£¼ì¹œ ëª¬ìŠ¤í„° ì •ë³´ëŠ” GameManagerì— ë‚¨ì•„ ìˆìŒ)
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 }

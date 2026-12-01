@@ -3,121 +3,155 @@ using UnityEngine;
 using Unity.Cinemachine;
 using UnityEngine.InputSystem;
 
-// ºÎ¸ğ ºó ¿ÀºêÁ§Æ®(ÄÁÆ®·Ñ·¯ ÁıÇÕ)¿¡ ºÎÂøµÇ¾î ÇÏÀ§ ÀÚ½Ä ÇÁ¸®ÆÕµéÀÇ ±³Ã¼¸¦ °ü¸®ÇÕ´Ï´Ù.
+/// <summary>
+/// í•„ë“œ í”Œë ˆì´ì–´ ë£¨íŠ¸(ì»¨íŠ¸ë¡¤ëŸ¬ë“¤ì´ ë¶™ì€ ì˜¤ë¸Œì íŠ¸)ì— ë¶™ì–´, íŒŒí‹°ì›ì˜ ëª¨ë¸ì„ ìì‹ìœ¼ë¡œ ë§Œë“¤ê³  êµì²´í•©ë‹ˆë‹¤.
+/// ì»¨íŠ¸ë¡¤ëŸ¬(ì´ë™/ì „íˆ¬/ì• ë‹ˆë©”ì´ì…˜)ëŠ” ë£¨íŠ¸ì— í•˜ë‚˜ë§Œ ìˆê³ , êµì²´ ì‹œ ìºë¦­í„° ë°ì´í„°ì™€ Animatorë§Œ ë°”ê¿” ë¼ì›ë‹ˆë‹¤.
+/// </summary>
 public class PartyManager : MonoBehaviour
 {
     [System.Serializable]
     public class PartyMember
     {
         public PlayerDataSO data;
-        public GameObject visualInstance; // ÇÏÀ§¿¡ »ı¼ºµÉ ½Ã°¢Àû ÀÚ½Ä ÇÁ¸®ÆÕ
+        public GameObject visualInstance; // ìƒì„±ëœ ìì‹ ëª¨ë¸
+        public int partyIndex;            // GameManager.partyMembers ì•ˆì—ì„œì˜ ì¸ë±ìŠ¤
     }
 
-    [Header("ÄÄÆ÷³ÍÆ® ÂüÁ¶")]
+    [Header("ì¹´ë©”ë¼ ì„¤ì •")]
+    public CinemachineCamera freeLookCamera;
+
+    [Header("ë””ë²„ê·¸ìš© (ì¸ìŠ¤í™í„° í™•ì¸ìš©)")]
+    public List<PartyMember> spawnedParty = new List<PartyMember>();
+
     private PlayerMoveController m_moveController;
     private PlayerCombatController m_combatController;
     private PlayerAniController m_aniController;
+    private PlayerInputController m_inputController;
 
-    [Header("Ä«¸Ş¶ó ¿¬µ¿")]
-    public CinemachineCamera freeLookCamera;
+    private int m_activeSlot = -1; // spawnedParty ì•ˆì—ì„œì˜ ì¸ë±ìŠ¤
 
-    [Header("µğ¹ö±×¿ë (ÀÎ½ºÆåÅÍ È®ÀÎ¿ë)")]
-    public List<PartyMember> spawnedParty = new List<PartyMember>();
+    /// <summary>ì•¡ì…˜ ì¤‘ì´ê±°ë‚˜ ê³µì¤‘ì— ìˆìœ¼ë©´ êµì²´í•˜ì§€ ì•ŠìŠµë‹ˆë‹¤. (ëª¨ì…˜ì´ ëŠê¸°ê±°ë‚˜ ì¹¼ ìƒíƒœê°€ ê¼¬ì´ëŠ” ê²ƒ ë°©ì§€)</summary>
+    public bool CanSwap =>
+        spawnedParty.Count > 1 &&
+        (m_combatController == null || !m_combatController.IsBusy) &&
+        (m_moveController == null || m_moveController.IsGrounded);
 
     private void Start()
     {
-        if (GameManager.Instance == null || GameManager.Instance.partyMembers.Length == 0)
+        GameManager gm = GameManager.Instance;
+        if (gm == null || gm.partyMembers == null || gm.partyMembers.Length == 0)
         {
-            Debug.LogError("GameManager¿¡ ÆÄÆ¼¿ø µ¥ÀÌÅÍ°¡ ¾ø½À´Ï´Ù.");
+            Debug.LogError("[PartyManager] GameManagerì— íŒŒí‹° ë°ì´í„°ê°€ ì—†ìŠµë‹ˆë‹¤.", this);
             return;
         }
 
-        // ºÎ¸ğ ¿ÀºêÁ§Æ®¿¡ ºÎÂøµÈ ÄÁÆ®·Ñ·¯µéÀ» Ä³½ÌÇÕ´Ï´Ù.
         m_moveController = GetComponent<PlayerMoveController>();
         m_combatController = GetComponent<PlayerCombatController>();
         m_aniController = GetComponent<PlayerAniController>();
+        m_inputController = GetComponent<PlayerInputController>();
 
-        PlayerDataSO[] partyDataArray = GameManager.Instance.partyMembers;
-
-        for (int i = 0; i < partyDataArray.Length; i++)
+        // ì „íˆ¬ì—ì„œ ì´ê¸°ê³  ëŒì•„ì™”ë‹¤ë©´ ì „íˆ¬ë¥¼ ì‹œì‘í–ˆë˜ ìë¦¬ë¡œ ì´ë™í•©ë‹ˆë‹¤.
+        // CharacterControllerê°€ ì¼œì ¸ ìˆìœ¼ë©´ ìœ„ì¹˜ ì§€ì •ì´ ë¬´ì‹œë  ìˆ˜ ìˆì–´ ì ê¹ ë„ê³  ì˜®ê¹ë‹ˆë‹¤.
+        bool returnedFromBattle = gm.TryConsumeReturnPoint(out Vector3 returnPos, out Quaternion returnRot);
+        if (returnedFromBattle && TryGetComponent(out CharacterController movingCC))
         {
-            if (partyDataArray[i] == null) continue;
-
-            // 1. ÀÚ½Ä ÇÁ¸®ÆÕÀ» ºÎ¸ğ ¿ÀºêÁ§Æ®(this.transform) ¾Æ·¡¿¡ Á¾¼Ó½ÃÄÑ »ı¼ºÇÕ´Ï´Ù.
-            GameObject visualChild = Instantiate(partyDataArray[i].fieldPlayerPrefab, transform);
-
-            // 2. ÀÚ½ÄÀÇ À§Ä¡¿Í È¸Àü°ªÀ» ºÎ¸ğÀÇ Á¤Áß¾Ó(0,0,0)À¸·Î ÃÊ±âÈ­ÇÕ´Ï´Ù.
-            visualChild.transform.localPosition = Vector3.zero;
-            visualChild.transform.localRotation = Quaternion.identity;
-
-            // 3. ÇöÀç ÀÎµ¦½º¿¡ ¸Â´Â Ä³¸¯ÅÍ¸¸ È°¼ºÈ­ÇÕ´Ï´Ù.
-            bool isActive = (i == GameManager.Instance.currentPartyIndex);
-            visualChild.SetActive(isActive);
-
-            spawnedParty.Add(new PartyMember { data = partyDataArray[i], visualInstance = visualChild });
+            movingCC.enabled = false;
+            transform.SetPositionAndRotation(returnPos, returnRot);
+            movingCC.enabled = true;
         }
 
-        // ÃÊ±â ½ÃÀÛ ½Ã Ã¹ ¹øÂ° Ä³¸¯ÅÍÀÇ µ¥ÀÌÅÍ¿Í ¾Ö´Ï¸ŞÀÌÅÍ¸¦ ¼ÂÆÃÇÕ´Ï´Ù.
-        ApplyCharacterData(GameManager.Instance.currentPartyIndex);
+        // CharacterControllerëŠ” ë°”ë‹¥ì—ì„œ Skin Widthë§Œí¼ ë– ì„œ ë©ˆì¶¥ë‹ˆë‹¤. (í˜„ì¬ 0.08 = 8cm)
+        // ëª¨ë¸ì„ ê·¸ë§Œí¼ ë‚´ë ¤ì„œ ë°œì´ ì‹¤ì œ ë°”ë‹¥ì— ë‹¿ê²Œ í•©ë‹ˆë‹¤. ìº¡ìŠ ì„¤ì •ì„ ë°”ê¿”ë„ ìë™ìœ¼ë¡œ ë§ì¶°ì§‘ë‹ˆë‹¤.
+        Vector3 visualOffset = Vector3.zero;
+        if (TryGetComponent(out CharacterController cc))
+            visualOffset.y = cc.center.y - cc.height * 0.5f - cc.skinWidth;
+
+        // 1. íŒŒí‹°ì› ëª¨ë¸ì„ ìì‹ìœ¼ë¡œ ìƒì„± (ë¹ˆ ìŠ¬ë¡¯ì´ë‚˜ í”„ë¦¬íŒ¹ì´ ì—†ëŠ” ë°ì´í„°ëŠ” ê±´ë„ˆëœ€)
+        PlayerDataSO[] party = gm.partyMembers;
+        for (int i = 0; i < party.Length; i++)
+        {
+            if (party[i] == null) continue;
+            if (party[i].fieldPlayerPrefab == null)
+            {
+                Debug.LogError($"[PartyManager] {party[i].playerName}ì˜ fieldPlayerPrefabì´ ë¹„ì–´ ìˆìŠµë‹ˆë‹¤.", party[i]);
+                continue;
+            }
+
+            GameObject visual = Instantiate(party[i].fieldPlayerPrefab, transform);
+            visual.transform.localPosition = visualOffset;
+            visual.transform.localRotation = Quaternion.identity;
+            visual.SetActive(false);
+
+            spawnedParty.Add(new PartyMember { data = party[i], visualInstance = visual, partyIndex = i });
+        }
+
+        if (spawnedParty.Count == 0)
+        {
+            Debug.LogError("[PartyManager] ìƒì„±í•  ìˆ˜ ìˆëŠ” íŒŒí‹°ì›ì´ ì—†ìŠµë‹ˆë‹¤.", this);
+            return;
+        }
+
+        // 2. ì¹´ë©”ë¼ ì¶”ì  ëŒ€ìƒì€ ë£¨íŠ¸ì´ë¯€ë¡œ í•œ ë²ˆë§Œ ì§€ì •í•©ë‹ˆë‹¤.
+        if (freeLookCamera != null)
+        {
+            freeLookCamera.Target.TrackingTarget = transform;
+            // ìˆœê°„ì´ë™í•œ ê²½ìš° ì¹´ë©”ë¼ê°€ ì‹œì‘ ìœ„ì¹˜ì—ì„œ ë‚ ì•„ì˜¤ì§€ ì•Šê³  ë°”ë¡œ ë¶™ë„ë¡ ì´ì „ ìƒíƒœë¥¼ ë²„ë¦½ë‹ˆë‹¤.
+            if (returnedFromBattle) freeLookCamera.PreviousStateIsValid = false;
+        }
+
+        // 3. GameManagerì— ì €ì¥ëœ ìºë¦­í„°ë¡œ ì‹œì‘ (null ìŠ¬ë¡¯ì´ ìˆì–´ë„ ì¸ë±ìŠ¤ê°€ ì–´ê¸‹ë‚˜ì§€ ì•Šê²Œ partyIndexë¡œ ì°¾ìŒ)
+        int startSlot = spawnedParty.FindIndex(m => m.partyIndex == gm.currentPartyIndex);
+        ActivateSlot(startSlot >= 0 ? startSlot : 0, gm.ConsumeBattlePartyPopup());
     }
 
     private void Update()
     {
-        if (Keyboard.current == null) return;
+        if (Keyboard.current == null || FieldUIManager.Instance?.IsFieldInputBlocked == true) return;
 
-        // T Å°¸¦ ´©¸£¸é ´ÙÀ½ Ä³¸¯ÅÍ·Î Á¶Á¾ ±ÇÇÑÀ» ±³Ã¼ÇÕ´Ï´Ù.
-        if (Keyboard.current.tKey.wasPressedThisFrame)
-        {
-            SwapToNextCharacter();
-        }
+        // T í‚¤: ë‹¤ìŒ ìºë¦­í„°ë¡œ êµì²´
+        if (Keyboard.current.tKey.wasPressedThisFrame) SwapToNextCharacter();
     }
 
     public void SwapToNextCharacter()
     {
-        if (spawnedParty.Count <= 1) return;
+        if (m_activeSlot < 0 || !CanSwap) return;
+        ActivateSlot((m_activeSlot + 1) % spawnedParty.Count);
+    }
 
-        int currentIndex = GameManager.Instance.currentPartyIndex;
+    private void ActivateSlot(int slot, bool showPartyPopup = true)
+    {
+        // ê¸°ì¡´ ìºë¦­í„°ë¥¼ ë¨¼ì € ë„ê³  ìƒˆ ìºë¦­í„°ë¥¼ ì¼­ë‹ˆë‹¤. (GetComponentInChildrenì´ ìƒˆ ìºë¦­í„°ë§Œ ì°¾ë„ë¡)
+        if (m_activeSlot >= 0 && m_activeSlot != slot) spawnedParty[m_activeSlot].visualInstance.SetActive(false);
+        m_activeSlot = slot;
 
-        // ÀÌÀü Ä³¸¯ÅÍÀÇ ½Ã°¢ ¸ğµ¨À» ²ü´Ï´Ù. À§Ä¡³ª È¸Àü°ªÀ» ÀúÀåÇÒ ÇÊ¿ä°¡ ¾ø½À´Ï´Ù.
-        spawnedParty[currentIndex].visualInstance.SetActive(false);
+        PartyMember member = spawnedParty[slot];
+        member.visualInstance.SetActive(true);
+        IgnoreSelfCollision(member.visualInstance);
 
-        // ÀÎµ¦½º¸¦ ¼øÈ¯½ÃÄÑ ´ÙÀ½ Ä³¸¯ÅÍ¸¦ ÁöÁ¤ÇÕ´Ï´Ù.
-        GameManager.Instance.currentPartyIndex = (currentIndex + 1) % spawnedParty.Count;
-        int nextIndex = GameManager.Instance.currentPartyIndex;
+        // ìˆœì„œ ì¤‘ìš”: Animatorë¥¼ ë¨¼ì € ì—°ê²°í•´ì•¼ Setupì—ì„œ ìƒˆ ìºë¦­í„°ì˜ ëª¨ì…˜ì— ê°’ì„ ë„£ì„ ìˆ˜ ìˆìŠµë‹ˆë‹¤.
+        if (m_aniController != null) m_aniController.BindAnimator();
+        if (m_inputController != null) m_inputController.ClearBufferedInput();
+        if (m_moveController != null) m_moveController.Setup(member.data);
+        if (m_combatController != null) m_combatController.Setup(member.data);
 
-        // ´ÙÀ½ Ä³¸¯ÅÍÀÇ ½Ã°¢ ¸ğµ¨À» ÄÕ´Ï´Ù.
-        spawnedParty[nextIndex].visualInstance.SetActive(true);
+        GameManager.Instance.currentPartyIndex = member.partyIndex;
+        GameManager.Instance.playerData = member.data;
 
-        // º¯°æµÈ Ä³¸¯ÅÍ¿¡ ¸ÂÃç µ¥ÀÌÅÍ¿Í ¾Ö´Ï¸ŞÀÌÅÍ ¹ÙÀÎµùÀ» ÀÏ°ı °»½ÅÇÕ´Ï´Ù.
-        ApplyCharacterData(nextIndex);
+        if (FieldUIManager.Instance != null) FieldUIManager.Instance.UpdatePartyUI(member.partyIndex, showPartyPopup);
     }
 
     /// <summary>
-    /// Ä³¸¯ÅÍ ±³Ã¼ ½Ã ºÎ¸ğ ÄÁÆ®·Ñ·¯µé¿¡°Ô »õ ½ºÅÈÀ» ÁÖÀÔÇÏ°í ÂüÁ¶¸¦ Àç¼³Á¤ÇÏ´Â ÇÔ¼öÀÔ´Ï´Ù.
+    /// ìºë¦­í„° ëª¨ë¸ ì•ˆì˜ ì½œë¼ì´ë”(ì˜ˆ: Davidì˜ ì˜· ì‹œë®¬ë ˆì´ì…˜ìš© ë‹¤ë¦¬ ìº¡ìŠ 5ê°œ)ì™€
+    /// ë£¨íŠ¸ì˜ CharacterControllerê°€ ì„œë¡œ ë¶€ë”ªíˆì§€ ì•Šê²Œ í•©ë‹ˆë‹¤.
+    /// ë¶€ë”ªíˆë©´ CharacterControllerê°€ ìê¸° ë‹¤ë¦¬ì— ê±¸ë ¤ ì›€ì§ì´ì§€ ëª»í•©ë‹ˆë‹¤.
+    /// ë¹„í™œì„± ì½œë¼ì´ë”ì—ëŠ” ì ìš©í•  ìˆ˜ ì—†ìœ¼ë¯€ë¡œ, ëª¨ë¸ì„ ì¼¤ ë•Œë§ˆë‹¤ í˜¸ì¶œí•©ë‹ˆë‹¤.
     /// </summary>
-    private void ApplyCharacterData(int index)
+    private void IgnoreSelfCollision(GameObject visual)
     {
-        PartyMember activeMember = spawnedParty[index];
-
-        // 1. °¢ ÄÁÆ®·Ñ·¯¿¡ »õ·Î¿î Ä³¸¯ÅÍ µ¥ÀÌÅÍ(¼Óµµ, °ø°İ·Â µî)¸¦ µ¤¾î¾º¿ó´Ï´Ù.
-        if (m_moveController != null) m_moveController.Setup(activeMember.data);
-        if (m_combatController != null) m_combatController.Setup(activeMember.data);
-
-        // 2. »õ·Î ÄÑÁø ÀÚ½Ä ÇÁ¸®ÆÕÀÇ Animator¸¦ Ã£¾Æ Á¶Á¾ÇÒ ¼ö ÀÖµµ·Ï Àç¿¬°áÇÕ´Ï´Ù.
-        if (m_aniController != null) m_aniController.BindAnimator();
-
-        // 3. Ä«¸Ş¶ó ÃßÀû Å¸°ÙÀ» ¼³Á¤ÇÕ´Ï´Ù (ÀÌÁ¦ ºÎ¸ğ ºó ¿ÀºêÁ§Æ® ÀÚÃ¼¸¦ ÃßÀûÇÕ´Ï´Ù).
-        if (freeLookCamera != null)
+        if (!TryGetComponent(out CharacterController cc)) return;
+        foreach (Collider col in visual.GetComponentsInChildren<Collider>())
         {
-            freeLookCamera.Target.TrackingTarget = transform;
-        }
-
-        // 4. Àü¿ª ¸Å´ÏÀú ¹× UI »óÅÂ¸¦ °»½ÅÇÕ´Ï´Ù.
-        GameManager.Instance.playerData = activeMember.data;
-
-        if (FieldUIManager.Instance != null)
-        {
-            FieldUIManager.Instance.UpdatePartyUI(index);
+            if (col != cc) Physics.IgnoreCollision(cc, col, true);
         }
     }
 }

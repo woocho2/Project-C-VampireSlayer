@@ -1,43 +1,41 @@
 using UnityEngine;
 
-// Ä³¸¯ÅÍÀÇ ¹«±â(°Ë µî) ÀåÂø »óÅÂ¸¦ °ü¸®ÇÏ°í Ä®À» »Ì°Å³ª Áı¾î³Ö´Â ¾Ö´Ï¸ŞÀÌ¼Ç ÀÌº¥Æ®¸¦ Ã³¸®ÇÏ´Â Å¬·¡½ºÀÔ´Ï´Ù.
+/// <summary>
+/// ìºë¦­í„° ëª¨ë¸(Animatorê°€ ìˆëŠ” ì˜¤ë¸Œì íŠ¸)ì— ë¶™ì–´ ì¹¼ì˜ í‘œì‹œ ìƒíƒœ(ì† / ì¹¼ì§‘)ë¥¼ ê´€ë¦¬í•©ë‹ˆë‹¤.
+/// IsDrawnì´ "ì¹¼ì´ ì‹¤ì œë¡œ ì†ì— ìˆëŠ”ê°€"ì˜ ìœ ì¼í•œ ê¸°ì¤€ì´ë©°, PlayerCombatControllerê°€ ì´ ê°’ì„ ì½ìŠµë‹ˆë‹¤.
+/// </summary>
 public class WeaponController : MonoBehaviour
 {
-    [Header("°¡Â¥ ¹«±â(Prop) ÇÒ´ç")]
-    // ÁÖÀÇ: Skinned Mesh ¿øº»ÀÌ ¾Æ´Ñ, »õ·Ó°Ô ¹èÄ¡ÇÑ Á¤Àû ¸Ş½¬ ¿ÀºêÁ§Æ®¸¦ ÇÒ´çÇØ¾ß ÇÕ´Ï´Ù.
-    [SerializeField] private GameObject handSword;     // Ä³¸¯ÅÍ ¼Õ »À´ë¿¡ ¹Ì¸® ºÎÂøµÇ¾î ÀÖ´Â °¡Â¥ °Ë ¿ÀºêÁ§Æ®
-    [SerializeField] private GameObject scabbardSword; // Ä³¸¯ÅÍÀÇ Ä®Áı(µîÀÌ³ª Çã¸® »À´ë)¿¡ ºÎÂøµÇ¾î ÀÖ´Â °¡Â¥ °Ë ¿ÀºêÁ§Æ®
+    [Header("ì†Œí’ˆ(Prop) ì—°ê²°")]
+    // ì£¼ì˜: Skinned Meshê°€ ì•„ë‹ˆë¼, ë¼ˆëŒ€ì— ë¶™ì—¬ ë‘” ì¼ë°˜ ë©”ì‹œ ì˜¤ë¸Œì íŠ¸ë¥¼ ì—°ê²°í•´ì•¼ í•©ë‹ˆë‹¤.
+    [SerializeField] private GameObject handSword;     // ì† ë¼ˆëŒ€ì— ë¶™ì–´ ìˆëŠ” ì¹¼
+    [SerializeField] private GameObject scabbardSword; // ì¹¼ì§‘(í—ˆë¦¬)ì— ë¶™ì–´ ìˆëŠ” ì¹¼
 
-    private void Awake()
+    public bool IsDrawn { get; private set; }
+
+    private void OnEnable()
     {
-        // ÇöÀç ÀÌ ½ºÅ©¸³Æ®¿¡¼­´Â ÃÊ±âÈ­ ·ÎÁ÷ÀÌ ºñ¾îÀÖ½À´Ï´Ù.
+        // í™œì„±í™”ë  ë•Œ(ì”¬ ì‹œì‘, ìºë¦­í„° êµì²´)ëŠ” í•­ìƒ ì¹¼ì§‘ì— ë„£ì€ ìƒíƒœë¡œ ì‹œì‘í•©ë‹ˆë‹¤.
+        // Animatorë„ ë‹¤ì‹œ í™œì„±í™”ë  ë•Œ ê¸°ë³¸ ìƒíƒœ(Locomotion)ë¡œ ëŒì•„ê°€ë¯€ë¡œ ë‘˜ì˜ ìƒíƒœê°€ í•­ìƒ ì¼ì¹˜í•©ë‹ˆë‹¤.
+        SetDrawn(false);
     }
 
-    /// <summary>
-    /// ¾Ö´Ï¸ŞÀÌ¼Ç ÀÌº¥Æ®¿¡¼­ È£ÃâÇÒ ¹ßµµ(Ä® »Ì±â) ÇÔ¼ö
-    /// </summary>
-    public void DrawSword()
-    {
-        // ¼Õ¿¡ µç °Ë°ú Ä®Áı¿¡ ÀÖ´Â °Ë ¿ÀºêÁ§Æ®°¡ ÀÎ½ºÆåÅÍ¿¡ ¸ğµÎ Á¤»óÀûÀ¸·Î ¿¬°áµÇ¾ú´ÂÁö È®ÀÎÇÕ´Ï´Ù.
-        if (handSword != null && scabbardSword != null)
-        {
-            // Ä®Áı¿¡ ²ÈÇô ÀÖ´ø °ËÀº ¾È º¸ÀÌ°Ô ²ô°í, ¼Õ¿¡ Áã¿©Áø °ËÀ» º¸ÀÌµµ·Ï ÄÕ´Ï´Ù.
-            scabbardSword.SetActive(false);
-            handSword.SetActive(true);
-        }
-    }
+    // ==========================================
+    // ì• ë‹ˆë©”ì´ì…˜ ì´ë²¤íŠ¸ (ì´ë¦„ ë³€ê²½ ê¸ˆì§€)
+    // David@DrawSword.anim(0.57ì´ˆ), David@PutSword.anim(1.27ì´ˆ)ì—ì„œ í˜¸ì¶œë©ë‹ˆë‹¤.
+    // ==========================================
+    public void DrawSword() => SetDrawn(true);
+
+    public void PutSword() => SetDrawn(false);
 
     /// <summary>
-    /// ¾Ö´Ï¸ŞÀÌ¼Ç ÀÌº¥Æ®¿¡¼­ È£ÃâÇÒ ³³µµ(Ä® Áı¾î³Ö±â) ÇÔ¼ö
+    /// ì¹¼ì˜ í‘œì‹œ ìƒíƒœë¥¼ ì§ì ‘ ì§€ì •í•©ë‹ˆë‹¤.
+    /// ì• ë‹ˆë©”ì´ì…˜ì´ ì´ë²¤íŠ¸ ì „ì— ëŠê²¼ì„ ë•Œ PlayerCombatControllerê°€ ìƒíƒœë¥¼ ë§ì¶”ëŠ” ìš©ë„ë¡œë„ ì”ë‹ˆë‹¤.
     /// </summary>
-    public void PutSword()
+    public void SetDrawn(bool drawn)
     {
-        // ¼Õ¿¡ µç °Ë°ú Ä®Áı¿¡ ÀÖ´Â °Ë ¿ÀºêÁ§Æ®°¡ ¸ğµÎ À¯È¿ÇÑÁö È®ÀÎÇÕ´Ï´Ù.
-        if (handSword != null && scabbardSword != null)
-        {
-            // ¼Õ¿¡ µé°í ÀÖ´ø °ËÀº ¾È º¸ÀÌ°Ô ²ô°í, Ä®Áı¿¡ ÀÖ´Â °ËÀ» ´Ù½Ã º¸ÀÌµµ·Ï ÄÕ´Ï´Ù.
-            handSword.SetActive(false);
-            scabbardSword.SetActive(true);
-        }
+        IsDrawn = drawn;
+        if (handSword != null) handSword.SetActive(drawn);
+        if (scabbardSword != null) scabbardSword.SetActive(!drawn);
     }
 }

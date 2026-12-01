@@ -16,13 +16,33 @@ MonoBehaviour:
   playerPrefab: {fileID: 108838498569391885, guid: 219fde7b9e3661541ae1861988f9ffa8, type: 3}
   fieldPlayerPrefab: {fileID: 108838498569391885, guid: 8e7eb62bac6d76645bfe7aa22025db05, type: 3}
   playerturnSprite: {fileID: 21300000, guid: 55495fa9a9bf8374c989e41acbeb31e1, type: 3}
+  facePortrait: {fileID: 21300000, guid: acceab46c7c76ad40927913981b91b8d, type: 2}
+  previewAnimator: {fileID: 9100000, guid: c200e8676a2e5774589a9bbff2fe1547, type: 2}
   maxHealth: 100
   currentHealth: 100
-  maxAP: 5
+  maxAP: 10
   currentAP: 2
   power: 15
   defense: 5
   baseSpeed: 220
+  apGainOnAttack: 1
+  apGainOnParry: 1
+  battleSkills:
+  - displayName: "스킬 1"
+    apCost: 2
+    damageMultiplier: 2
+    clip: {fileID: 0}
+    hitPoint: 0.45
+    animSpeed: 1.3
+    strongHit: 0
+  - displayName: "스킬 2"
+    apCost: 5
+    requiredLevel: 2
+    damageMultiplier: 3.5
+    clip: {fileID: 0}
+    hitPoint: 0.5
+    animSpeed: 1.3
+    strongHit: 1
   walkSpeed: 4
   runSpeed: 10
   jumpHeight: 1.5

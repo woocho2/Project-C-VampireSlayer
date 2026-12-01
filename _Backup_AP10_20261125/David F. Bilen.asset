@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3457ddcb89af18419c95d66864e0931, type: 3}
+  m_Name: David F. Bilen
+  m_EditorClassIdentifier: Assembly-CSharp::CharacterDataSO
+  playerName: David
+  playerPrefab: {fileID: 5596614905003383511, guid: 1290a07f29aec5c46a14621ed67c4140, type: 3}
+  fieldPlayerPrefab: {fileID: 916288567358151568, guid: cff03d4d411e8ea43b356f41925db42e, type: 3}
+  playerturnSprite: {fileID: 21300000, guid: 237feedaa70accf4094461aa81fb5e77, type: 3}
+  maxHealth: 100
+  currentHealth: 100
+  maxAP: 5
+  currentAP: 2
+  power: 15
+  defense: 5
+  baseSpeed: 200
+  skill1Clip: {fileID: 7400000, guid: e76f8cab822efb84bb0c05c23c7099e4, type: 2}
+  skill1HitPoint: 0.45
+  skill2Clip: {fileID: 7400000, guid: 906ed453d649c484aa4ee549564c5fe2, type: 2}
+  skill2HitPoint: 0.5
+  walkSpeed: 4
+  runSpeed: 10
+  jumpHeight: 1.5
+  gravity: -25
+  rotationSpeed: 15
+  acceleration: 15
+  deceleration: 10
+  startBattleTime: 10

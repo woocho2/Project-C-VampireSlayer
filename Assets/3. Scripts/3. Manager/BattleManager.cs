@@ -7,24 +7,39 @@ using UnityEngine.Timeline;
 
 public enum BattleState { Start, TurnProgress, Won, Lost }
 
+/// <summary>
+/// 전투의 흐름을 관리합니다.
+///  1. 셋업: 파티원(GameManager의 HP 사용)과 마주친 몬스터들을 스테이션에 배치 (몬스터는 가운데 슬롯부터 채움)
+///  2. 인트로 타임라인 재생 → (선제공격이면 아군 전원 먼저 행동)
+///  3. 턴 루프: 행동값(AV)이 가장 낮은 유닛이 행동. 아군은 PlayerBattleController, 적은 EnemyBattleController가 처리
+///  4. 한쪽이 전멸하면 결과를 GameManager에 넘기고 승리/패배 패널 표시
+/// </summary>
 public class BattleManager : MonoBehaviour
 {
     public static BattleManager Instance { get; private set; }
 
-    [Header("���� ���� ����")]
+    [Header("전투 상태")]
     public BattleState state;
 
-    [Header("���� ��ġ ���� (���� ���� ����)")]
+    [Header("스폰 위치 (UnitController가 붙은 고정 슬롯)")]
     public Transform[] playerStations;
+    [Tooltip("몬스터 수만큼 가운데 슬롯부터 바깥쪽으로 채웁니다. (1마리면 가운데)")]
     public Transform[] enemyStations;
 
-    [Header("���� ����")]
+    [Header("타임라인")]
     public PlayableDirector introDirector;
+    [Tooltip("아군 일반 공격 / 패턴이 없는 몬스터의 반격에 쓰는 디렉터")]
     public PlayableDirector playerAttackDirector;
+    [Tooltip("적 공격 디렉터. 공격 패턴을 쓰면 패턴마다 타임라인을 바꿔 끼워 재생합니다.")]
     public PlayableDirector enemyAttackDirector;
 
     private List<UnitController> playerUnits = new List<UnitController>();
     private List<UnitController> enemyUnits = new List<UnitController>();
+
+    private const int TurnPreviewCount = 5;
+    private readonly List<UnitController> aliveUnits = new();
+    private readonly List<float> previewActionValues = new();
+    private readonly List<Sprite> predictedTurns = new(TurnPreviewCount);
 
     public List<UnitController> PlayerUnits => playerUnits;
     public List<UnitController> EnemyUnits => enemyUnits;
@@ -32,8 +47,11 @@ public class BattleManager : MonoBehaviour
     public UnitController CurrentAttacker { get; set; }
     public UnitController CurrentTarget { get; set; }
 
+    // 아군 유닛 → GameManager.partyMembers 인덱스 (전투 후 HP를 되돌려 주기 위함)
+    private readonly Dictionary<UnitController, int> m_unitPartyIndex = new Dictionary<UnitController, int>();
+
     // ==========================================
-    // [1] ����Ƽ �����ֱ�
+    // [1] 시작
     // ==========================================
     private void Awake()
     {
@@ -48,28 +66,31 @@ public class BattleManager : MonoBehaviour
     }
 
     // ==========================================
-    // [2] ���� �ʱ�ȭ �� ��Ʈ�� (Setup)
+    // [2] 셋업 + 인트로
     // ==========================================
     private IEnumerator SetupBattle()
     {
         if (GameManager.Instance == null)
         {
-            Debug.LogError("GameManager �ν��Ͻ��� ã�� �� �����ϴ�.");
+            Debug.LogError("GameManager 인스턴스를 찾을 수 없습니다.");
             yield break;
         }
 
-        // 1. �Ʊ� ���� �� �¾�
-        PlayerDataSO[] party = GameManager.Instance.partyMembers;
+        // 1. 아군 스폰 및 셋업 (HP는 전투를 넘어 유지되는 GameManager 값 사용)
+        GameManager gm = GameManager.Instance;
+        PlayerDataSO[] party = gm.partyMembers;
         int stationIndex = 0;
 
         for (int i = 0; i < party.Length; i++)
         {
-            if (party[i] != null && party[i].currentHealth > 0 && stationIndex < playerStations.Length)
+            int partyHP = gm.GetPartyHP(i);
+            if (party[i] != null && partyHP > 0 && stationIndex < playerStations.Length)
             {
                 UnitController unit = playerStations[stationIndex].GetComponent<UnitController>();
                 if (unit != null)
                 {
-                    unit.Setup(party[i]);
+                    unit.Setup(party[i], partyHP);
+                    m_unitPartyIndex[unit] = i;
                     if (BattleUIManager.Instance != null && stationIndex < BattleUIManager.Instance.playerStatusUIs.Length)
                     {
                         PlayerStatusUI targetUI = BattleUIManager.Instance.playerStatusUIs[stationIndex];
@@ -85,7 +106,7 @@ public class BattleManager : MonoBehaviour
             }
         }
 
-        // ���� �Ʊ� ���� ��Ȱ��ȭ
+        // 쓰지 않는 아군 슬롯과 상태창은 숨김
         for (int i = stationIndex; i < playerStations.Length; i++)
         {
             if (playerStations[i] != null) playerStations[i].gameObject.SetActive(false);
@@ -96,17 +117,22 @@ public class BattleManager : MonoBehaviour
             }
         }
 
-        // 2. �� ���� �� �¾� (������ 1�� �ε��� ���)
-        EnemyDataSO m_eData = GameManager.Instance.encounteredMonster;
-        if (m_eData != null && enemyStations.Length > 1 && enemyStations[1] != null)
+        // 2. 적 배치 (가운데 슬롯부터, 남는 슬롯은 숨김)
+        IReadOnlyList<EnemyDataSO> monsters = gm.EncounteredMonsters;
+        List<int> enemySlots = GetEnemyStationOrder();
+        for (int i = 0; i < monsters.Count && i < enemySlots.Count; i++)
         {
-            UnitController enemyUnit = enemyStations[1].GetComponent<UnitController>();
+            UnitController enemyUnit = enemyStations[enemySlots[i]].GetComponent<UnitController>();
             if (enemyUnit != null)
             {
-                enemyUnit.Setup(m_eData);
+                enemyUnit.Setup(monsters[i]);
                 enemyUnits.Add(enemyUnit);
             }
         }
+        if (monsters.Count > enemySlots.Count)
+            Debug.LogWarning($"[BattleManager] 몬스터 {monsters.Count}마리 중 적 슬롯 수({enemySlots.Count})만큼만 배치합니다.", this);
+
+        if (BattleUIManager.Instance != null) BattleUIManager.Instance.TrackEnemy(SelectPlayerTarget());
 
         foreach (Transform station in enemyStations)
         {
@@ -127,7 +153,7 @@ public class BattleManager : MonoBehaviour
             yield break;
         }
 
-        // 3. ��Ʈ�� ���� ���ε� �� ���
+        // 3. 인트로: 타임라인의 EnemyAnimTrack을 이번 몬스터의 Animator에 연결하고 재생
         if (introDirector != null && enemyUnits.Count > 0)
         {
             Animator enemyAnim = enemyUnits[0].GetComponentInChildren<Animator>();
@@ -149,7 +175,7 @@ public class BattleManager : MonoBehaviour
 
         if (BattleUIManager.Instance != null) BattleUIManager.Instance.HideBattleStartUI();
 
-        // 4. ī�޶� ���� �� ���� ���� ����
+        // 4. 인트로 카메라에서 전체 화면으로 (잠깐 우선순위를 올려 확실히 전환시킨 뒤 원래대로)
         if (BattleCameraManager.Instance != null)
         {
             BattleCameraManager.Instance.ResetToMainView();
@@ -162,35 +188,46 @@ public class BattleManager : MonoBehaviour
         if (BattleCameraManager.Instance != null && BattleCameraManager.Instance.BaseCamera != null)
             BattleCameraManager.Instance.BaseCamera.Priority = 10;
 
-        CalculateAndDisplayTurnOrder(GetAliveUnits());
+        // 필드 선제공격: 아군 전원이 적보다 먼저 행동합니다. (행동값 0 → 가장 먼저 차례가 옴)
+        if (gm.PlayerFirstStrike)
+        {
+            foreach (UnitController unit in playerUnits) unit.currentActionValue = 0f;
+
+            if (BattleUIManager.Instance != null)
+            {
+                BattleUIManager.Instance.ShowActionNotification("선제공격!");
+                yield return new WaitForSeconds(1.2f);
+                BattleUIManager.Instance.HideActionNotification();
+            }
+        }
+
+        RefreshAliveUnits();
+        CalculateAndDisplayTurnOrder(aliveUnits);
 
         state = BattleState.TurnProgress;
         StartCoroutine(TurnLoopRoutine());
     }
 
     // ==========================================
-    // [3] ���� �� ���� (Core Loop)
+    // [3] 턴 루프
     // ==========================================
     private IEnumerator TurnLoopRoutine()
     {
         while (state == BattleState.TurnProgress)
         {
-            List<UnitController> aliveUnits = GetAliveUnits();
+            RefreshAliveUnits();
             if (CheckBattleEnd(aliveUnits)) yield break;
 
             UnitController nextTurnUnit = GetNextUnitAndAdvanceTime(aliveUnits);
             bool isTurnFinished = false;
             CurrentAttacker = nextTurnUnit;
 
-            // �Ʊ� ��
+            // 아군 턴: 대상을 고르고(HP 바도 그 적으로), 카메라는 어깨 너머 샷
             if (playerUnits.Contains(nextTurnUnit))
             {
-                // (���� �ڵ�) Ÿ���� ���� ��...
-                List<UnitController> aliveEnemies = GetAliveEnemies();
-                if (aliveEnemies.Count > 0)
-                {
-                    CurrentTarget = aliveEnemies[0];
-                }
+                UnitController target = SelectPlayerTarget();
+                if (target != null) CurrentTarget = target;
+                if (BattleUIManager.Instance != null) BattleUIManager.Instance.TrackEnemy(CurrentTarget);
 
                 PlayerBattleController pController = nextTurnUnit.GetComponent<PlayerBattleController>();
 
@@ -204,23 +241,33 @@ public class BattleManager : MonoBehaviour
                     CalculateAndDisplayTurnOrder(aliveUnits);
                     pController.StartTurn(CurrentTarget, () => { isTurnFinished = true; });
                 }
+                else
+                {
+                    // 컨트롤러가 없으면 턴이 영원히 끝나지 않아 게임이 멈추므로 건너뜁니다.
+                    Debug.LogError($"[BattleManager] {nextTurnUnit.name}에 PlayerBattleController가 없어 턴을 건너뜁니다.", nextTurnUnit);
+                    isTurnFinished = true;
+                }
             }
-            // ���� ��
+            // 적 턴
             else
             {
                 EnemyBattleController eController = nextTurnUnit.GetComponent<EnemyBattleController>();
                 if (eController != null)
                 {
-                    if (BattleCameraManager.Instance != null)
-                        BattleCameraManager.Instance.SetEnemyView(nextTurnUnit.transform);
-
+                    // 카메라는 EnemyBattleController가 단계별로(안내 → 준비 → 공격 → 반격) 직접 잡습니다.
                     CalculateAndDisplayTurnOrder(aliveUnits);
                     eController.ExecuteTurn(playerUnits, () => { isTurnFinished = true; });
+                }
+                else
+                {
+                    Debug.LogError($"[BattleManager] {nextTurnUnit.name}에 EnemyBattleController가 없어 턴을 건너뜁니다.", nextTurnUnit);
+                    isTurnFinished = true;
                 }
             }
 
             yield return new WaitUntil(() => isTurnFinished);
 
+            // 행동을 마친 유닛은 행동값을 다시 채우고, 카메라는 전체 화면으로
             nextTurnUnit.InitializeActionValue();
 
             if (BattleCameraManager.Instance != null)
@@ -231,10 +278,9 @@ public class BattleManager : MonoBehaviour
     }
 
     // ==========================================
-    // [4] ���� ���� �Լ� (Helpers)
+    // [4] 보조 함수
     // ==========================================
-
-    // ī�޶� ������ ��⸦ ó���ϴ� ���� ���� �ڷ�ƾ (�������� ���� �и�)
+    /// <summary>카메라 전환이 시작되면 끝날 때까지 기다립니다. (0.5초 안에 전환이 시작되지 않으면 바로 진행)</summary>
     private IEnumerator WaitForCameraBlend()
     {
         CinemachineBrain brain = Camera.main.GetComponent<CinemachineBrain>();
@@ -255,9 +301,9 @@ public class BattleManager : MonoBehaviour
         }
     }
 
-    private List<UnitController> GetAliveUnits()
+    private void RefreshAliveUnits()
     {
-        List<UnitController> aliveUnits = new List<UnitController>();
+        aliveUnits.Clear();
         foreach (UnitController unit in playerUnits)
         {
             if (unit.currentHP > 0) aliveUnits.Add(unit);
@@ -267,12 +313,35 @@ public class BattleManager : MonoBehaviour
         {
             if (unit.currentHP > 0) aliveUnits.Add(unit);
         }
-        return aliveUnits;
     }
 
     /// <summary>
-    ///  ���� ����ִ� ���� ���ָ� �ɷ����� ��ȯ�մϴ�. (�÷��̾� �ڵ� Ÿ���ÿ�)
+    /// 아군이 공격할 적. 지금은 살아 있는 첫 번째 적입니다.
+    /// 대상 선택 UI(클릭·좌우 키 등)를 만들면 이 함수만 바꾸면 됩니다.
     /// </summary>
+    private UnitController SelectPlayerTarget()
+    {
+        return enemyUnits.Find(unit => unit.currentHP > 0);
+    }
+
+    /// <summary>적 슬롯을 쓸 순서: 가운데 슬롯부터 가까운 순 (3칸이면 1 → 0 → 2). 비어 있는 슬롯은 뺍니다.</summary>
+    private List<int> GetEnemyStationOrder()
+    {
+        var order = new List<int>();
+        for (int i = 0; i < enemyStations.Length; i++)
+        {
+            if (enemyStations[i] != null) order.Add(i);
+        }
+        float middle = (enemyStations.Length - 1) * 0.5f;
+        order.Sort((a, b) =>
+        {
+            int byDistance = Mathf.Abs(a - middle).CompareTo(Mathf.Abs(b - middle));
+            return byDistance != 0 ? byDistance : a.CompareTo(b);
+        });
+        return order;
+    }
+
+    /// <summary>살아 있는 적 유닛 목록 (아군 공격 대상 선택용)</summary>
     public List<UnitController> GetAliveEnemies()
     {
         List<UnitController> aliveEnemies = new List<UnitController>();
@@ -283,6 +352,9 @@ public class BattleManager : MonoBehaviour
         return aliveEnemies;
     }
 
+    /// <summary>
+    /// 행동값이 가장 낮은 유닛을 다음 차례로 고르고, 그만큼 모든 유닛의 행동값을 줄입니다. (시간이 흐른 것과 같음)
+    /// </summary>
     private UnitController GetNextUnitAndAdvanceTime(List<UnitController> aliveUnits)
     {
         UnitController nextUnit = null;
@@ -305,42 +377,30 @@ public class BattleManager : MonoBehaviour
         return nextUnit;
     }
 
+    /// <summary>행동값을 복사해 앞으로 5번의 차례를 미리 계산하고, 턴 순서 UI에 표시합니다.</summary>
     private void CalculateAndDisplayTurnOrder(List<UnitController> aliveUnits)
     {
-        List<Sprite> predictedTurns = new List<Sprite>();
-        Dictionary<UnitController, float> simulatedAVs = new Dictionary<UnitController, float>();
-
+        predictedTurns.Clear();
+        previewActionValues.Clear();
         foreach (UnitController unit in aliveUnits)
-        {
-            simulatedAVs.Add(unit, unit.currentActionValue);
-        }
+            previewActionValues.Add(unit.currentActionValue);
 
-        for (int i = 0; i < 5; i++)
+        // 같은 행동값이면 실제 턴과 같이 생존 목록에서 앞에 있는 유닛이 먼저 행동합니다.
+        for (int turn = 0; turn < TurnPreviewCount && aliveUnits.Count > 0; turn++)
         {
-            UnitController nextUnit = null;
-            float lowestAV = float.MaxValue;
-
-            foreach (var kvp in simulatedAVs)
+            int next = 0;
+            for (int i = 1; i < previewActionValues.Count; i++)
             {
-                if (kvp.Value < lowestAV)
-                {
-                    lowestAV = kvp.Value;
-                    nextUnit = kvp.Key;
-                }
+                if (previewActionValues[i] < previewActionValues[next]) next = i;
             }
 
-            if (nextUnit != null)
-            {
-                predictedTurns.Add(nextUnit.unitPortrait);
+            UnitController actor = aliveUnits[next];
+            predictedTurns.Add(actor.unitPortrait);
+            float elapsed = previewActionValues[next];
+            for (int i = 0; i < previewActionValues.Count; i++)
+                previewActionValues[i] -= elapsed;
 
-                List<UnitController> keys = new List<UnitController>(simulatedAVs.Keys);
-                foreach (UnitController key in keys)
-                {
-                    simulatedAVs[key] -= lowestAV;
-                }
-
-                simulatedAVs[nextUnit] += (10000f / nextUnit.speed);
-            }
+            previewActionValues[next] += actor.FullActionValue;
         }
 
         if (BattleUIManager.Instance != null)
@@ -348,10 +408,9 @@ public class BattleManager : MonoBehaviour
             BattleUIManager.Instance.UpdateTurnOrderUI(predictedTurns);
         }
     }
-      
 
     // ==========================================
-    // [5] ���� ���� ����
+    // [5] 전투 종료
     // ==========================================
     private bool CheckBattleEnd(List<UnitController> aliveUnits)
     {
@@ -373,19 +432,46 @@ public class BattleManager : MonoBehaviour
         if (!hasEnemy)
         {
             state = BattleState.Won;
-            EndBattle();
+            StartCoroutine(EndBattleAfterDeaths());
             return true;
         }
 
         return false;
     }
 
-    // [����] ���� ����� ���� �˸��� UI �г��� ȣ���մϴ�.
+    /// <summary>적이 쓰러지는 모션을 끝까지 보여 준 뒤(최대 4초) 승리 처리를 합니다.</summary>
+    private IEnumerator EndBattleAfterDeaths()
+    {
+        if (BattleCameraManager.Instance != null) BattleCameraManager.Instance.ResetToMainView();
+
+        float waited = 0f;
+        while (waited < 4f && enemyUnits.Exists(e => e != null && e.IsPlayingDeath))
+        {
+            waited += Time.unscaledDeltaTime;
+            yield return null;
+        }
+        yield return new WaitForSeconds(0.6f); // 쓰러진 모습을 잠깐 보여 줌
+        EndBattle();
+    }
+
+    /// <summary>
+    /// 승리: 전투 후 HP를 GameManager에 넘기고(다음 전투까지 유지) 이 몬스터를 필드에서 제거한 뒤 승리 패널.
+    /// 패배: GameManager가 파티를 회복시키고 패배 패널.
+    /// </summary>
     private void EndBattle()
     {
         if (state == BattleState.Won)
         {
-            Debug.Log("���� �¸�! ���� ȭ������ �̵��մϴ�.");
+            Debug.Log("전투 승리!");
+
+            if (GameManager.Instance != null)
+            {
+                var partyHP = new Dictionary<int, int>();
+                foreach (KeyValuePair<UnitController, int> pair in m_unitPartyIndex)
+                    partyHP[pair.Value] = pair.Key.currentHP;
+                GameManager.Instance.OnBattleWon(partyHP);
+            }
+
             if (BattleUIManager.Instance != null)
             {
                 BattleUIManager.Instance.ShowVictoryPanel();
@@ -393,11 +479,12 @@ public class BattleManager : MonoBehaviour
         }
         else if (state == BattleState.Lost)
         {
-            Debug.Log("���� �й�. ���� ���� ������ �̵��մϴ�.");
+            Debug.Log("전투 패배");
+            if (GameManager.Instance != null) GameManager.Instance.OnBattleLost();
             if (BattleUIManager.Instance != null)
             {
                 BattleUIManager.Instance.ShowDefeatPanel();
             }
-        };
+        }
     }
 }

@@ -1,84 +1,157 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// À¯´ÏÆ¼ÀÇ »õ·Î¿î Input System ÄÄÆ÷³ÍÆ®°¡ ÀÌ ½ºÅ©¸³Æ®°¡ ºÙÀº ¿ÀºêÁ§Æ®¿¡ ¹İµå½Ã Á¸ÀçÇÏµµ·Ï °­Á¦ÇÕ´Ï´Ù.
-[RequireComponent(typeof(PlayerInput))]
+/// <summary>
+/// í•„ë“œ ì¡°ì‘ ì…ë ¥ì„ ì½ì–´, ë‹¤ë¥¸ ì»¨íŠ¸ë¡¤ëŸ¬ê°€ ì½ê¸° ì‰¬ìš´ í˜•íƒœë¡œ ë³´ê´€í•©ë‹ˆë‹¤.
+/// - ì´ë™/ë‹¬ë¦¬ê¸° : í˜„ì¬ ê°’ì„ ê·¸ëŒ€ë¡œ ë³´ê´€
+/// - ì í”„/ê³µê²©   : "ì–¸ì œ ëˆŒë ¸ëŠ”ì§€"ë¥¼ ê¸°ë¡í•˜ëŠ” ì…ë ¥ ë²„í¼.
+///                 ì•¡ì…˜ì´ ëë‚˜ê¸° ì§ì „ì´ë‚˜ ì°©ì§€ ì§ì „ì— ë¯¸ë¦¬ ëˆŒëŸ¬ë„ ì…ë ¥ì´ ì”¹íˆì§€ ì•ŠìŠµë‹ˆë‹¤.
+///
+/// ì…ë ¥ ì—ì…‹(InputSystem_Actions)ì˜ Player ë§µì„ "ì´ ìŠ¤í¬ë¦½íŠ¸ ì „ìš© ë³µì‚¬ë³¸"ìœ¼ë¡œ ë§Œë“¤ì–´ ë§¤ í”„ë ˆì„ ì§ì ‘ ì½ìŠµë‹ˆë‹¤.
+/// ì˜ˆì „ì—ëŠ” PlayerInput ì»´í¬ë„ŒíŠ¸(Send Messages)ë¥¼ ê±°ì³¤ëŠ”ë°, PlayerInputì€ ì‹œì‘í•  ë•Œ "ì–´ë–¤ ê¸°ê¸°ì˜ ì…ë ¥ë§Œ ë°›ì„ì§€"ë¥¼
+/// ìë™ìœ¼ë¡œ ì •í•˜ê³ (ì»¨íŠ¸ë¡¤ ìŠ¤í‚´ ìë™ ì „í™˜) ê·¸ ì œí•œì„ í”„ë¡œì íŠ¸ ì „ì²´ê°€ í•¨ê»˜ ì“°ëŠ” ì…ë ¥ ì—ì…‹ì— ê±¸ì–´ ë²„ë ¤ì„œ,
+/// ê°€ë” í‚¤ë¥¼ ëˆŒëŸ¬ë„ ì…ë ¥ì´ í†µì§¸ë¡œ ê±¸ëŸ¬ì§€ëŠ” ì¼ì´ ìˆì—ˆìŠµë‹ˆë‹¤. ê·¸ë˜ì„œ PlayerInputì€ êº¼ ë‘ê³ (ì»´í¬ë„ŒíŠ¸ëŠ” ë‚¨ê¹€) ì§ì ‘ ì½ìŠµë‹ˆë‹¤.
+/// ì „íˆ¬ ì”¬ì€ ì›ë˜ë¶€í„° í‚¤ë³´ë“œë¥¼ ì§ì ‘ ì½ì–´ì„œ ì´ ë¬¸ì œê°€ ì—†ì—ˆìŠµë‹ˆë‹¤.
+/// </summary>
+[DefaultExecutionOrder(-50)] // ì´ë™Â·ì „íˆ¬ ì»¨íŠ¸ë¡¤ëŸ¬ë³´ë‹¤ ë¨¼ì € ì´ë²ˆ í”„ë ˆì„ì˜ ì…ë ¥ì„ ì½ìŒ
 public class PlayerInputController : MonoBehaviour
 {
-    [Header("ÀÔ·Â µ¥ÀÌÅÍ (ÀĞ±â Àü¿ë)")]
-    // ´Ù¸¥ ½ºÅ©¸³Æ®(ÀÌµ¿, ÀüÅõ µî)¿¡¼­ ÇöÀç ÀÔ·Â°ªÀ» °¡Á®´Ù ¾µ ¼ö ÀÖµµ·Ï ¼±¾ğÇÕ´Ï´Ù.
-    // get; private set;À» »ç¿ëÇÏ¿© ¿ÜºÎ ½ºÅ©¸³Æ®°¡ ¸¶À½´ë·Î °ªÀ» ¼öÁ¤ÇÏÁö ¸øÇÏ°í ÀĞ±â¸¸ ÇÏµµ·Ï º¸È£ÇÕ´Ï´Ù.
-    public Vector2 MoveInput { get; private set; } // ÀÌµ¿ ¹æÇâ º¤ÅÍ (W, A, S, D ÀÔ·Â °ª)
-    public bool IsRunning { get; private set; }     // ´Ş¸®±â »óÅÂ ¿©ºÎ
+    public Vector2 MoveInput { get; private set; }
+    public bool IsRunning { get; private set; }
+    public bool HasMoveInput => MoveInput.sqrMagnitude > 0.01f;
+    public bool InteractPressedThisFrame => m_interact?.WasPressedThisFrame() == true;
 
-    // Á¡ÇÁ¿Í °ø°İÀº Áö¼ÓÀûÀÎ ÀÔ·Âº¸´Ù '¹öÆ°ÀÌ ´­¸° ±× ¼ø°£' ÇÑ ¹ø¸¸ ÆÇÁ¤µÇ´Â °ÍÀÌ Áß¿äÇÏ¹Ç·Î
-    // ¿ÜºÎ¿¡¼­ °¡Á®´Ù ¾²°í ÃÊ±âÈ­ÇÒ ¼ö ÀÖ´Â ÇüÅÂ·Î ¿­¾îµÓ´Ï´Ù.
-    public bool JumpTriggered { get; set; }
-    public bool AttackTriggered { get; set; }
+    private float m_jumpPressedTime = float.NegativeInfinity;
+    private float m_attackPressedTime = float.NegativeInfinity;
 
-    // ==========================================
-    // PlayerInput ÄÄÆ÷³ÍÆ®°¡ ÀÌº¥Æ® ¹ß»ı ½Ã ÀÚµ¿À¸·Î È£ÃâÇÏ´Â Äİ¹é ÇÔ¼öµé
-    // ==========================================
+    private InputActionAsset m_actions; // ì´ ìŠ¤í¬ë¦½íŠ¸ ì „ìš© ë³µì‚¬ë³¸ (ë‹¤ë¥¸ ê³³ì˜ ê¸°ê¸° ì œí•œÂ·ì¼œê³  ë„ê¸°ì— ì˜í–¥ë°›ì§€ ì•ŠìŒ)
+    private InputAction m_move, m_run, m_jump, m_attack, m_interact;
 
-    /// <summary>
-    /// Å°º¸µå WASD³ª Á¶ÀÌ½ºÆ½ ½ºÆ½ÀÇ ÀÌµ¿ ÀÔ·ÂÀ» °¨ÁöÇßÀ» ¶§ È£ÃâµË´Ï´Ù.
-    /// </summary>
-    public void OnMove(InputValue value)
+    private void Awake()
     {
-        // ÀÔ·ÂµÈ 2Â÷¿ø ¹æÇâ º¤ÅÍ °ªÀ» °¡Á®¿Í ÀúÀåÇÕ´Ï´Ù.
-        MoveInput = value.Get<Vector2>();
-    }
-
-    /// <summary>
-    /// ´Ş¸®±â Å°(¿¹: Shift)ÀÇ ´­¸² »óÅÂ°¡ º¯ÇÒ ¶§ È£ÃâµË´Ï´Ù.
-    /// </summary>
-    public void OnRun(InputValue value)
-    {
-        // ¹öÆ°À» ´©¸£°í ÀÖ´Â µ¿¾ÈÀº true, ¶¼¸é false °ªÀ» ÀúÀåÇÕ´Ï´Ù.
-        IsRunning = value.isPressed;
-    }
-
-    /// <summary>
-    /// Á¡ÇÁ Å°(¿¹: Space)°¡ ´­¸° ¼ø°£ È£ÃâµË´Ï´Ù.
-    /// </summary>
-    public void OnJump(InputValue value)
-    {
-        // ¹öÆ°ÀÌ ´­·Á ÀÖ´Â »óÅÂÀÏ ¶§ Á¡ÇÁ Æ®¸®°Å¸¦ ÄÕ´Ï´Ù.
-        if (value.isPressed)
+        // PlayerInputì€ ë„ê³ , ê·¸ ì…ë ¥ ì—ì…‹(ì—†ìœ¼ë©´ í”„ë¡œì íŠ¸ ì „ì²´ ì…ë ¥)ì„ ë³µì‚¬í•´ì„œ ì”€
+        InputActionAsset source = null;
+        if (TryGetComponent(out PlayerInput playerInput))
         {
-            JumpTriggered = true;
+            source = playerInput.actions;
+            playerInput.enabled = false;
+        }
+        if (source == null) source = InputSystem.actions;
+        if (source == null)
+        {
+            Debug.LogError("[PlayerInputController] ì…ë ¥ ì—ì…‹ì„ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤. (PlayerInputì˜ Actions ë˜ëŠ” Project-wide Actions)", this);
+            return;
+        }
+
+        m_actions = Instantiate(source);
+        InputActionMap map = m_actions.FindActionMap("Player");
+        if (map == null)
+        {
+            Debug.LogError("[PlayerInputController] ì…ë ¥ ì—ì…‹ì— Player ë§µì´ ì—†ìŠµë‹ˆë‹¤.", this);
+            return;
+        }
+        m_move = map.FindAction("Move");
+        m_run = map.FindAction("Run");
+        m_jump = map.FindAction("Jump");
+        m_attack = map.FindAction("Attack");
+        m_interact = map.FindAction("Interact");
+    }
+
+    private void OnEnable() => m_actions?.FindActionMap("Player")?.Enable();
+
+    private void OnDisable()
+    {
+        m_actions?.FindActionMap("Player")?.Disable();
+        MoveInput = Vector2.zero;
+        IsRunning = false;
+    }
+
+    private void OnDestroy()
+    {
+        if (m_actions != null) Destroy(m_actions);
+    }
+
+    // ==========================================
+    // [1] ë§¤ í”„ë ˆì„ ì…ë ¥ ì½ê¸°
+    // ==========================================
+    private void Update()
+    {
+        if (FieldUIManager.Instance?.IsFieldInputBlocked == true)
+        {
+            MoveInput = Vector2.zero;
+            IsRunning = false;
+            ClearBufferedInput();
+            return;
+        }
+
+        if (m_move == null) return;
+
+        MoveInput = m_move.ReadValue<Vector2>();
+        IsRunning = m_run != null && m_run.IsPressed();
+        if (m_jump != null && m_jump.WasPressedThisFrame()) m_jumpPressedTime = Time.time;
+        if (m_attack != null && m_attack.WasPressedThisFrame()) m_attackPressedTime = Time.time;
+
+        DiagnoseInput();
+    }
+
+    // ==========================================
+    // [ì„ì‹œ ì§„ë‹¨] ì›ì¸ì„ í™•ì¸í•˜ë©´ ì§€ì›€
+    // ==========================================
+    private bool m_loggedFirstMove;
+    private bool m_loggedKeyboardMismatch;
+    private float m_keyboardOnlyTime;
+
+    private void DiagnoseInput()
+    {
+        if (!m_loggedFirstMove && HasMoveInput)
+        {
+            m_loggedFirstMove = true;
+            Debug.Log($"[ì´ë™ ì§„ë‹¨] ì²« ì´ë™ ì…ë ¥ ë°›ìŒ: {MoveInput} (í”Œë ˆì´ {Time.time:F2}ì´ˆ)");
+        }
+
+        // í‚¤ë³´ë“œì—ì„œ WASDê°€ ëˆŒë ¤ ìˆëŠ”ë° ì´ë™ ì…ë ¥ì´ 0ì´ë©´, ì…ë ¥ ì—ì…‹Â·ë§µ ìª½ ë¬¸ì œ
+        Keyboard kb = Keyboard.current;
+        bool wasd = kb != null && (kb.wKey.isPressed || kb.aKey.isPressed || kb.sKey.isPressed || kb.dKey.isPressed);
+        m_keyboardOnlyTime = wasd && !HasMoveInput ? m_keyboardOnlyTime + Time.unscaledDeltaTime : 0f;
+        if (!m_loggedKeyboardMismatch && m_keyboardOnlyTime > 0.5f)
+        {
+            m_loggedKeyboardMismatch = true;
+            Debug.LogWarning($"[ì´ë™ ì§„ë‹¨] í‚¤ë³´ë“œëŠ” WASDê°€ ëˆŒë ¤ ìˆëŠ”ë° Move ì…ë ¥ì´ 0ì…ë‹ˆë‹¤. Player ë§µ ì¼œì§: {m_move.actionMap.enabled}, Move ì¼œì§: {m_move.enabled}", this);
         }
     }
 
-    /// <summary>
-    /// °ø°İ Å°(¿¹: ¸¶¿ì½º ÁÂÅ¬¸¯)°¡ ´­¸° ¼ø°£ È£ÃâµË´Ï´Ù.
-    /// </summary>
-    public void OnAttack(InputValue value)
+    // ==========================================
+    // [2] ì…ë ¥ ë²„í¼
+    // ==========================================
+    /// <summary>ìµœê·¼ windowì´ˆ ì•ˆì— ì í”„ê°€ ëˆŒë ¸ëŠ”ì§€ í™•ì¸ë§Œ í•©ë‹ˆë‹¤. (ì†Œë¹„í•˜ì§€ ì•ŠìŒ)</summary>
+    public bool IsJumpBuffered(float window) => Time.time - m_jumpPressedTime <= window;
+
+    /// <summary>ìµœê·¼ windowì´ˆ ì•ˆì— ê³µê²©ì´ ëˆŒë ¸ëŠ”ì§€ í™•ì¸ë§Œ í•©ë‹ˆë‹¤. (ì†Œë¹„í•˜ì§€ ì•ŠìŒ)</summary>
+    public bool IsAttackBuffered(float window) => Time.time - m_attackPressedTime <= window;
+
+    /// <summary>ë²„í¼ì— ì í”„ ì…ë ¥ì´ ìˆìœ¼ë©´ ì†Œë¹„í•˜ê³  trueë¥¼ ë°˜í™˜í•©ë‹ˆë‹¤.</summary>
+    public bool TryConsumeJump(float window)
     {
-        // ¹öÆ°ÀÌ ´­·Á ÀÖ´Â »óÅÂÀÏ ¶§ °ø°İ Æ®¸®°Å¸¦ ÄÕ´Ï´Ù.
-        if (value.isPressed)
-        {
-            AttackTriggered = true;
-        }
+        if (!IsJumpBuffered(window)) return false;
+        m_jumpPressedTime = float.NegativeInfinity;
+        return true;
     }
 
-    // ==========================================
-    // Ä³¸¯ÅÍ ±³Ã¼ ½Ã »óÅÂ ÀÎ¼öÀÎ°è¸¦ À§ÇÑ ÇÔ¼ö
-    // ==========================================
-    public void SyncRunningState(bool runningState)
+    /// <summary>ë²„í¼ì— ê³µê²© ì…ë ¥ì´ ìˆìœ¼ë©´ ì†Œë¹„í•˜ê³  trueë¥¼ ë°˜í™˜í•©ë‹ˆë‹¤.</summary>
+    public bool TryConsumeAttack(float window)
     {
-        // Á¶Á¾ ÁßÀÎ Ä³¸¯ÅÍ°¡ ¹Ù²ğ ¶§ ÀÌÀü Ä³¸¯ÅÍÀÇ ´Ş¸®±â »óÅÂ¸¦ ÀÌ¾î¹Ş½À´Ï´Ù.
-        IsRunning = runningState;
+        if (!IsAttackBuffered(window)) return false;
+        m_attackPressedTime = float.NegativeInfinity;
+        return true;
     }
 
     /// <summary>
-    /// Ä³¸¯ÅÍ¸¦ ±³Ã¼ÇÏ°Å³ª Á¶ÀÛÀ» ¸ØÃâ ¶§ ³²¾ÆÀÖ´Â ÀÔ·Â Âî²¨±â¸¦ ±ú²ıÀÌ ºñ¿öÁÖ´Â ÇÔ¼öÀÔ´Ï´Ù.
+    /// ìºë¦­í„° êµì²´ ë“±ìœ¼ë¡œ ìŒ“ì—¬ ìˆë˜ ì í”„/ê³µê²© ì…ë ¥ë§Œ ë¹„ì›ë‹ˆë‹¤.
+    /// ì´ë™/ë‹¬ë¦¬ê¸° ê°’ì€ ë§¤ í”„ë ˆì„ í‚¤ ìƒíƒœì—ì„œ ë‹¤ì‹œ ì½ìœ¼ë¯€ë¡œ ë¹„ìš¸ í•„ìš”ê°€ ì—†ìŠµë‹ˆë‹¤.
     /// </summary>
-    public void ResetInput()
+    public void ClearBufferedInput()
     {
-        MoveInput = Vector2.zero; // ÀÌµ¿ ÀÔ·Â°ªÀ» ¿øÁ¡À¸·Î ÃÊ±âÈ­ÇÕ´Ï´Ù.
-        IsRunning = false;        // ´Ş¸®±â »óÅÂ¸¦ ²ü´Ï´Ù.
-        JumpTriggered = false;    // Á¡ÇÁ Æ®¸®°Å¸¦ ÃÊ±âÈ­ÇÕ´Ï´Ù.
-        AttackTriggered = false;  // °ø°İ Æ®¸®°Å¸¦ ÃÊ±âÈ­ÇÕ´Ï´Ù.
+        m_jumpPressedTime = float.NegativeInfinity;
+        m_attackPressedTime = float.NegativeInfinity;
     }
 }

@@ -1,28 +1,58 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-// À¯´ÏÆ¼ ¿¡µğÅÍÀÇ Create ¸Ş´º¿¡ Ç×¸ñÀ» Ãß°¡ÇÏ¿© SO ¿¡¼ÂÀ» ½±°Ô ¸¸µé ¼ö ÀÖ°Ô ÇÕ´Ï´Ù.
-// ¸Ş´º ÀÌ¸§µµ ³×ÀÌ¹Ö ÅëÀÏ¿¡ ¸ÂÃß¾î Enemy Data·Î º¯°æÇß½À´Ï´Ù.
+/// <summary>
+/// ëª¬ìŠ¤í„° í•œ ì¢…ë¥˜ì˜ ë°ì´í„° (Create â†’ TurnBased â†’ Enemy Data).
+/// ì „íˆ¬ ìŠ¤íƒ¯, ì „íˆ¬ ê³µê²© íŒ¨í„´ ëª©ë¡, í•„ë“œì—ì„œì˜ ë°°íšŒ/ì¶”ì  ì„¤ì •ì„ ë‹´ìŠµë‹ˆë‹¤.
+/// </summary>
 [CreateAssetMenu(fileName = "New Enemy Data", menuName = "TurnBased/Enemy Data")]
 public class EnemyDataSO : ScriptableObject
 {
-    [Header("±âº» Á¤º¸")]
-    public int monsterID;                     // ¸ó½ºÅÍ °íÀ¯ ID
-    public string monsterName;            // ¸ó½ºÅÍ ÀÌ¸§
-    public GameObject monsterPrefab;  // ¹èÆ² ¾À¿¡¼­ ½ºÆùÇÒ ¸ó½ºÅÍÀÇ ¿ÜÇü ÇÁ¸®ÆÕ
+    [Header("ê¸°ë³¸ ì •ë³´")]
+    public int monsterID;
+    public string monsterName;
+    [Tooltip("ì „íˆ¬ ì”¬ì—ì„œ ì  ìŠ¤í…Œì´ì…˜ ì•„ë˜ì— ìƒì„±í•  ëª¨ë¸")]
+    public GameObject monsterPrefab;
+    [Tooltip("í„´ ìˆœì„œ UIì— ì“°ëŠ” ì´ˆìƒí™”")]
     public Sprite monsterturnSprite;
+    [SerializeField, Tooltip("ì‘ì€ íŒŒí‹°Â·ì „íˆ¬ UIì— ì“°ëŠ” ì–¼êµ´ ì´ˆìƒí™”ì…ë‹ˆë‹¤.")]
+    private Sprite facePortrait;
+    public Sprite FacePortrait => facePortrait != null ? facePortrait : monsterturnSprite;
 
-    [Header("ÀüÅõ ½ºÅÈ")]
-    public int maxHealth;            // ÃÖ´ë Ã¼·Â
-    public int currentHealth;        // ÇöÀç Ã¼·Â
+    [Header("ì „íˆ¬ ìŠ¤íƒ¯")]
+    public int maxHealth;
+    [Tooltip("í˜„ì¬ ì‚¬ìš©í•˜ì§€ ì•ŠìŒ (ì „íˆ¬ë§ˆë‹¤ ìµœëŒ€ ì²´ë ¥ìœ¼ë¡œ ì‹œì‘)")]
+    public int currentHealth;
+    [Tooltip("ê³µê²©ë ¥: íŒ¨í„´ íƒ€ê²© ë°ë¯¸ì§€ = ê³µê²©ë ¥ Ã— íŒ¨í„´ ë°°ìœ¨ Ã— ë§ˆì»¤ ë°°ìœ¨")]
     public int power;
-    public int baseSpeed;            // Çàµ¿ ¼Óµµ (ÅÏ ¿ì¼±¼øÀ§¿¡ »ç¿ë)
+    [Tooltip("í–‰ë™ ì†ë„: í–‰ë™ê°’ = 10000 / ì†ë„. í´ìˆ˜ë¡ í„´ì´ ìì£¼ ì˜µë‹ˆë‹¤.")]
+    public int baseSpeed;
 
-    [Header("ÇÊµå ÀÌµ¿ ¹× Å½Áö ¼³Á¤")]
-    public float patrolRadius = 10f;         // ¹èÈ¸ ¹İ°æ
-    public float patrolSpeed = 3f;           // ¹èÈ¸ ¼Óµµ
-    public float chaseSpeed = 8f;           // ÇÃ·¹ÀÌ¾î ÃßÀû ¼Óµµ
-    public float detectionRadius = 10f;    // ÇÃ·¹ÀÌ¾î Å½Áö ¹İ°æ
-    public float maxChaseDistance = 20f; // ÇÃ·¹ÀÌ¾î ÃßÀû ÃÖ´ë °Å¸® (ÀÌ °Å¸® ÀÌ»óÀÌ¸é ÃßÀû Æ÷±â)
-    public float viewAngle = 120f;          // ¸ó½ºÅÍÀÇ ÁÂ¿ì ½Ã¾ß°¢ ¹üÀ§ (¿¹: 120µµ¸é ÁÂ·Î 60µµ, ¿ì·Î 60µµ)
-    public float eyeHeight = 1.5f;           // ·¹ÀÌÄ³½ºÆ®°¡ ¹ß»çµÉ ¸ó½ºÅÍÀÇ ´« ³ôÀÌ ¿ÀÇÁ¼Â (¹ß¹Ø¿¡¼­ ½î¸é ¹Ù´Ú¿¡ ºÎµúÈú ¼ö ÀÖÀ½)
+    [Header("ì „íˆ¬ ê³µê²© íŒ¨í„´")]
+    [Tooltip("ì  í„´ë§ˆë‹¤ ì´ ëª©ë¡ì—ì„œ ì¡°ê±´ê³¼ ê°€ì¤‘ì¹˜ì— ë”°ë¼ í•˜ë‚˜ë¥¼ ê³¨ë¼ ì‚¬ìš©í•©ë‹ˆë‹¤. ë¹„ì–´ ìˆìœ¼ë©´ ê¸°ë³¸ ê³µê²©(EnemyAttack íƒ€ì„ë¼ì¸)ìœ¼ë¡œ ê³µê²©í•©ë‹ˆë‹¤.")]
+    public List<EnemyAttackPattern> attackPatterns = new List<EnemyAttackPattern>();
+
+    [Header("ì „íˆ¬ ëª¨ì…˜ (ëª¬ìŠ¤í„° ì „íˆ¬ ì• ë‹ˆë©”ì´í„°ì˜ ìƒíƒœ ì´ë¦„, ë¹„ì›Œ ë‘ë©´ ìƒëµ)")]
+    [Tooltip("ê³µê²© íŒ¨í„´ì—ì„œ ëŒ€ìƒì—ê²Œ ë‹¬ë ¤ë“¤ ë•Œ ì¬ìƒí•  ìƒíƒœ")]
+    public string approachRunState;
+    [Tooltip("ë‹¬ë ¤ë“  ë’¤Â·ëŒì•„ì˜¨ ë’¤ ëŒì•„ê°ˆ ëŒ€ê¸° ìƒíƒœ")]
+    public string idleState;
+    [Tooltip("HPê°€ 0ì´ ë˜ë©´ ì¬ìƒí•  ìƒíƒœ. ëë‚˜ë©´ ì“°ëŸ¬ì§„ ìì„¸ë¡œ ë©ˆì¶¥ë‹ˆë‹¤.")]
+    public string deathState;
+
+    [Header("í•„ë“œ ë°°íšŒ / ì¶”ì ")]
+    [Tooltip("ì‹œì‘ ìœ„ì¹˜ ì£¼ë³€ì„ ë°°íšŒí•˜ëŠ” ë°˜ê²½ (m)")]
+    public float patrolRadius = 10f;
+    [Tooltip("ë°°íšŒí•  ë•Œ ì´ë™ ì†ë„ (m/s)")]
+    public float patrolSpeed = 3f;
+    [Tooltip("í”Œë ˆì´ì–´ë¥¼ ì«“ì„ ë•Œ ì´ë™ ì†ë„ (m/s)")]
+    public float chaseSpeed = 8f;
+    [Tooltip("í”Œë ˆì´ì–´ë¥¼ ë°œê²¬í•  ìˆ˜ ìˆëŠ” ê±°ë¦¬ (m)")]
+    public float detectionRadius = 10f;
+    [Tooltip("ì‹œì‘ ìœ„ì¹˜ì—ì„œ ì´ ê±°ë¦¬(m)ë³´ë‹¤ ë©€ì–´ì§€ë©´ ì¶”ì ì„ í¬ê¸°í•˜ê³  ëŒì•„ê°‘ë‹ˆë‹¤.")]
+    public float maxChaseDistance = 20f;
+    [Tooltip("ì‹œì•¼ê° (ë„). 120ì´ë©´ ì •ë©´ ê¸°ì¤€ ì¢Œìš° 60ë„ì”©")]
+    public float viewAngle = 120f;
+    [Tooltip("ì‹œì•¼ ë ˆì´ìºìŠ¤íŠ¸ë¥¼ ì˜ëŠ” ëˆˆ ë†’ì´ (m). ë°œë°‘ì—ì„œ ì˜ë©´ ë°”ë‹¥ì— ë§‰í™ë‹ˆë‹¤.")]
+    public float eyeHeight = 1.5f;
 }

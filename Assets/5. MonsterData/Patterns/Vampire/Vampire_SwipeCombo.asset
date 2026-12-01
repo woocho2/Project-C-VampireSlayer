@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8189e9cc82d983449aca30bdc89c3825, type: 3}
+  m_Name: Vampire_SwipeCombo
+  m_EditorClassIdentifier: Assembly-CSharp::EnemyAttackPattern
+  displayName: "\uC5F0\uC18D \uD560\uD034\uAE30"
+  timeline: {fileID: 11400000, guid: 6792a05b69e3e7845bb7f4e31385be03, type: 2}
+  weight: 1
+  minHpRatio: 0
+  maxHpRatio: 1
+  damageMultiplier: 0.6
+  playbackSpeed: 1
+  approachTarget: 1
+  approachDistance: 1.6

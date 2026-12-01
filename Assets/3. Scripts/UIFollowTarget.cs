@@ -1,48 +1,38 @@
 using UnityEngine;
 
-// 3D ¿ùµå °ø°£¿¡ ¹èÄ¡µÈ UI Äµ¹ö½º¸¦ Ä³¸¯ÅÍ ¿·¿¡ µû¶ó´Ù´Ï°Ô Á¦¾îÇÏ´Â ½ºÅ©¸³Æ®ÀÔ´Ï´Ù.
+/// <summary>
+/// ì›”ë“œ ê³µê°„ UI(ìº”ë²„ìŠ¤)ë¥¼ ëŒ€ìƒ ìºë¦­í„° ì˜†ì— ë¶™ì—¬ ë”°ë¼ë‹¤ë‹ˆê²Œ í•©ë‹ˆë‹¤. ì¹´ë©”ë¼ë¥¼ í–¥í•˜ë„ë¡ ëŒë¦´ ìˆ˜ë„ ìˆìŠµë‹ˆë‹¤(ë¹Œë³´ë“œ).
+/// í˜„ì¬ ì”¬ê³¼ í”„ë¦¬íŒ¹ì—ì„œëŠ” ì‚¬ìš©í•˜ì§€ ì•ŠìŠµë‹ˆë‹¤. ìºë¦­í„° ë¨¸ë¦¬ ìœ„ UI ë“±ì´ í•„ìš”í•  ë•Œ ë¶™ì—¬ ì“°ë©´ ë©ë‹ˆë‹¤.
+/// </summary>
 public class UIFollowTarget : MonoBehaviour
 {
-    [Header("Å¸°Ù ¹× ¿ÀÇÁ¼Â ¼³Á¤")]
-    [Tooltip("ÃßÀûÇÒ ÇöÀç ÅÏÀÎ Ä³¸¯ÅÍÀÇ TransformÀÔ´Ï´Ù.")]
+    [Header("ëŒ€ìƒ")]
+    [Tooltip("ë”°ë¼ë‹¤ë‹ ìºë¦­í„°")]
     public Transform targetCharacter;
-
-    [Tooltip("Ä³¸¯ÅÍ ±âÁØ UI°¡ ¶ç¿öÁú 3D ¿ùµå À§Ä¡ ¿ÀÇÁ¼ÂÀÔ´Ï´Ù. (¿ùµå ½ºÆäÀÌ½ºÀÌ¹Ç·Î 1 = 1¹ÌÅÍ ´ÜÀ§ÀÔ´Ï´Ù)")]
+    [Tooltip("ìºë¦­í„° ìœ„ì¹˜ ê¸°ì¤€ ì˜¤í”„ì…‹ (ì›”ë“œ ë‹¨ìœ„, m)")]
     public Vector3 worldOffset = new Vector3(1f, 1f, 0f);
 
-    [Header("È¸Àü ¼³Á¤ (ºôº¸µå)")]
-    [Tooltip("UI°¡ Ç×»ó ¸ŞÀÎ Ä«¸Ş¶ó ¹æÇâÀ» ¹Ù¶óº¸°Ô ÇÏ¿© °¡µ¶¼ºÀ» ³ôÀÏÁö ¿©ºÎÀÔ´Ï´Ù.")]
+    [Header("íšŒì „")]
+    [Tooltip("í•­ìƒ ì¹´ë©”ë¼ì™€ ê°™ì€ ë°©í–¥ì„ ë³´ê²Œ í•´ì„œ ë’·ë©´ì´ ë³´ì´ê±°ë‚˜ ì°Œê·¸ëŸ¬ì§€ì§€ ì•Šê²Œ í•©ë‹ˆë‹¤.")]
     public bool faceCamera = true;
 
     private Camera mainCam;
 
     private void Awake()
     {
-        // ¾À ³»ÀÇ ¸ŞÀÎ Ä«¸Ş¶ó¸¦ Ã£¾Æ ¸Ş¸ğ¸®¿¡ Ä³½ÌÇØ µÓ´Ï´Ù.
         mainCam = Camera.main;
     }
 
     private void LateUpdate()
     {
-        // Å¸°ÙÀÌ ÁöÁ¤µÇÁö ¾Ê¾Ò°Å³ª Ä«¸Ş¶ó¸¦ Ã£À» ¼ö ¾øÀ¸¸é ¿¬»êÀ» Áß´ÜÇÕ´Ï´Ù.
         if (targetCharacter == null || mainCam == null) return;
 
-        // 1. À§Ä¡ ÀÌµ¿: 2D È­¸é º¯È¯ ¾øÀÌ 3D ¿ùµå ÁÂÇ¥°è¿¡¼­ Ä³¸¯ÅÍ À§Ä¡ + ¿ÀÇÁ¼ÂÀ¸·Î Á÷Á¢ ÀÌµ¿½ÃÅµ´Ï´Ù.
         transform.position = targetCharacter.position + worldOffset;
 
-        // 2. È¸Àü(Åõ½Ã) Àû¿ë: UI°¡ 3D °ø°£¿¡ ÀÖÀ¸¹Ç·Î µŞ¸éÀÌ º¸ÀÌ°Å³ª Âî±×·¯Áö´Â °ÍÀ» ¹æÁöÇÕ´Ï´Ù.
-        if (faceCamera)
-        {
-            // Ä«¸Ş¶ó°¡ ¹Ù¶óº¸´Â ¹æÇâ°ú µ¿ÀÏÇÏ°Ô UIÀÇ ¾Õ¸é(forward)À» ¸ÂÃä´Ï´Ù.
-            // 2¹øÂ° »çÁøÃ³·³ ¾à°£ ºñ½ºµëÇÑ ±íÀÌ°¨À» ¿øÇÑ´Ù¸é, ÀÌ ÁÙÀ» Áö¿ì°í 
-            // À¯´ÏÆ¼ ¿¡µğÅÍ¿¡¼­ TurnPanelÀÇ YÃà Rotation °ªÀ» 30~45µµ Á¤µµ·Î Á÷Á¢ °íÁ¤ÇØ µÎ½Ã¸é µË´Ï´Ù.
-            transform.forward = mainCam.transform.forward;
-        }
+        // ë¹„ìŠ¤ë“¬í•œ ê¹Šì´ê°ì„ ì›í•˜ë©´ faceCameraë¥¼ ë„ê³  íšŒì „ì„ ì§ì ‘ ê³ ì •í•˜ë©´ ë©ë‹ˆë‹¤.
+        if (faceCamera) transform.forward = mainCam.transform.forward;
     }
 
-    /// <summary>
-    /// ¿ÜºÎ(BattleManager)¿¡¼­ ÅÏÀÌ ½ÃÀÛµÉ ¶§ ÀÌ ÇÔ¼ö¸¦ È£ÃâÇÏ¿© ÂÑ¾Æ´Ù´Ò Å¸°ÙÀ» ÁöÁ¤ÇÕ´Ï´Ù.
-    /// </summary>
     public void SetTarget(Transform newTarget)
     {
         targetCharacter = newTarget;

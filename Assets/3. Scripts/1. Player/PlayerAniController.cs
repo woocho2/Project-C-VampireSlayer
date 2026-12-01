@@ -1,71 +1,151 @@
 using UnityEngine;
 
-// ÇÃ·¹ÀÌ¾îÀÇ ¾Ö´Ï¸ŞÀÌ¼Ç »óÅÂ¸¦ °ü¸®ÇÏ´Â ÄÁÆ®·Ñ·¯ Å¬·¡½ºÀÔ´Ï´Ù.
+/// <summary>
+/// í˜„ì¬ ì¡°ì‘ ì¤‘ì¸ ìºë¦­í„°ì˜ Animator ì ‘ê·¼ì„ í•œ ê³³ì— ëª¨ì€ í´ë˜ìŠ¤ì…ë‹ˆë‹¤.
+///
+/// [í•„ë“œ ì• ë‹ˆë©”ì´í„° ìƒíƒœ ì´ë¦„ ê·œì¹™] â€” ëª¨ë“  ìºë¦­í„°ì˜ í•„ë“œ ì»¨íŠ¸ë¡¤ëŸ¬ê°€ ì´ ê·œì¹™ì„ ë”°ë¼ì•¼ í•©ë‹ˆë‹¤.
+///   Locomotion : ì´ë™ ë¸”ë Œë“œ íŠ¸ë¦¬ (MoveSpeed)
+///   Jump       : ê³µì¤‘ (IsGrounded == false ì¼ ë•Œ ì§„ì…)
+///   DrawSword / Attack / PutSword : ë¬´ê¸° ì•¡ì…˜. íƒœê·¸ë¥¼ "Action"ìœ¼ë¡œ ì§€ì •
+/// ì„¸ ë¬´ê¸° ìƒíƒœ ì¤‘ í•˜ë‚˜ë¼ë„ ì—†ëŠ” ìºë¦­í„°(ì˜ˆ: í˜„ì¬ Teres)ëŠ” í•„ë“œ ê³µê²©ì„ í•˜ì§€ ì•ŠìŠµë‹ˆë‹¤.
+/// </summary>
 public class PlayerAniController : MonoBehaviour
 {
-    // ¾Ö´Ï¸ŞÀÌÅÍ ÄÄÆ÷³ÍÆ®¸¦ ´ãÀ» º¯¼öÀÔ´Ï´Ù.
+    public enum ActionType { DrawSword, Attack, PutSword }
+
+    private const int BaseLayer = 0;
+
+    // ë¬¸ìì—´ì€ í•´ì‹œë¡œ í•œ ë²ˆë§Œ ë°”ê¿” ë‘¡ë‹ˆë‹¤. (ë§¤ í”„ë ˆì„ ë¬¸ìì—´ì„ í•´ì‹œë¡œ ë°”ê¾¸ëŠ” ë¹„ìš© ì œê±°)
+    private static readonly int MoveSpeedId = Animator.StringToHash("MoveSpeed");
+    private static readonly int IsGroundedId = Animator.StringToHash("IsGrounded");
+    private static readonly int ActionTagId = Animator.StringToHash("Action");
+    private static readonly int LocomotionStateId = Animator.StringToHash("Base Layer.Locomotion");
+    private static readonly int DrawStateId = Animator.StringToHash("Base Layer.DrawSword");
+    private static readonly int AttackStateId = Animator.StringToHash("Base Layer.Attack");
+    private static readonly int PutStateId = Animator.StringToHash("Base Layer.PutSword");
+
+    [SerializeField, Tooltip("MoveSpeed íŒŒë¼ë¯¸í„° ë³´ê°„ ì‹œê°„(ì´ˆ). ëŒ€ê¸°â†’ê±·ê¸°â†’ë‹¬ë¦¬ê¸° ë¸”ë Œë“œê°€ ë¶€ë“œëŸ¬ì›Œì§‘ë‹ˆë‹¤.")]
+    private float moveSpeedDampTime = 0.1f;
+
     private Animator m_ani;
+    private WeaponController m_weapon;
+
+    private bool m_cacheReady;
+    private bool m_hasMoveSpeed;
+    private bool m_hasIsGrounded;
+    private bool m_hasWeaponActions;
+
+    public Animator Animator => m_ani;
+    public WeaponController Weapon => m_weapon;
+
+    /// <summary>ì´ ìºë¦­í„°ì˜ ì• ë‹ˆë©”ì´í„°ì— ë¬´ê¸° ì•¡ì…˜ ìƒíƒœ(Locomotion/DrawSword/Attack/PutSword)ê°€ ëª¨ë‘ ìˆëŠ”ì§€</summary>
+    public bool HasWeaponActions => EnsureCache() && m_hasWeaponActions;
 
     private void Awake()
     {
-        BindAnimator(); // ½ÃÀÛÇÒ ¶§ ÃÊ±â 1È¸ ¹ÙÀÎµù
+        // ì´ ì‹œì ì—ëŠ” PartyManagerê°€ ì•„ì§ ìºë¦­í„° ëª¨ë¸ì„ ë§Œë“¤ê¸° ì „ì´ë¼ ë¹„ì–´ ìˆì„ ìˆ˜ ìˆìŠµë‹ˆë‹¤. (ê²½ê³  ì—†ìŒ)
+        FindAnimator();
     }
 
+    /// <summary>
+    /// ìºë¦­í„° êµì²´ í›„ PartyManagerê°€ í˜¸ì¶œí•©ë‹ˆë‹¤. í˜„ì¬ í™œì„±í™”ëœ ìì‹ ëª¨ë¸ì˜ Animatorë¥¼ ë‹¤ì‹œ ì—°ê²°í•©ë‹ˆë‹¤.
+    /// </summary>
     public void BindAnimator()
     {
-        // ÄÑÁ® ÀÖ´Â ÀÚ½Ä ¿ÀºêÁ§Æ® Áß Animator¸¦ ´Ù½Ã Ã£¾Æ¼­ µ¤¾î¾º¿ó´Ï´Ù.
-        m_ani = GetComponentInChildren<Animator>();
-
-        if (m_ani == null)
-        {
-            Debug.LogWarning("È°¼ºÈ­µÈ ÇÏÀ§ ÇÁ¸®ÆÕ¿¡¼­ Animator¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù.");
-        }
+        FindAnimator();
+        if (m_ani == null) Debug.LogWarning("[PlayerAniController] í™œì„±í™”ëœ ìºë¦­í„° ëª¨ë¸ì—ì„œ Animatorë¥¼ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤.", this);
     }
 
-    // ÀÌµ¿ ¼Óµµ¿Í Áö»ó Ã¼·ù ¿©ºÎ¸¦ ¹Ş¾Æ ¾Ö´Ï¸ŞÀÌÅÍ ÆÄ¶ó¹ÌÅÍ¿¡ Àü´ŞÇÕ´Ï´Ù.
+    private void FindAnimator()
+    {
+        m_ani = GetComponentInChildren<Animator>(); // ë¹„í™œì„± ìì‹ì€ ì œì™¸ë˜ë¯€ë¡œ í˜„ì¬ ìºë¦­í„°ë§Œ ì°¾ìŠµë‹ˆë‹¤.
+        m_weapon = m_ani != null ? m_ani.GetComponent<WeaponController>() : null;
+        m_cacheReady = false;
+    }
+
+    /// <summary>íŒŒë¼ë¯¸í„°/ìƒíƒœ ì¡´ì¬ ì—¬ë¶€ë¥¼ í•œ ë²ˆë§Œ ì¡°ì‚¬í•´ ë‘¡ë‹ˆë‹¤. Animatorê°€ ì¤€ë¹„ë˜ì§€ ì•Šì•˜ìœ¼ë©´ false.</summary>
+    private bool EnsureCache()
+    {
+        if (m_cacheReady) return true;
+        if (m_ani == null || m_ani.runtimeAnimatorController == null || !m_ani.isInitialized) return false;
+
+        m_hasMoveSpeed = false;
+        m_hasIsGrounded = false;
+        foreach (AnimatorControllerParameter p in m_ani.parameters)
+        {
+            if (p.nameHash == MoveSpeedId && p.type == AnimatorControllerParameterType.Float) m_hasMoveSpeed = true;
+            else if (p.nameHash == IsGroundedId && p.type == AnimatorControllerParameterType.Bool) m_hasIsGrounded = true;
+        }
+
+        m_hasWeaponActions = m_ani.HasState(BaseLayer, LocomotionStateId)
+                          && m_ani.HasState(BaseLayer, DrawStateId)
+                          && m_ani.HasState(BaseLayer, AttackStateId)
+                          && m_ani.HasState(BaseLayer, PutStateId);
+
+        m_cacheReady = true;
+        return true;
+    }
+
+    // ==========================================
+    // [1] ì´ë™
+    // ==========================================
+    /// <summary>ë§¤ í”„ë ˆì„ í˜¸ì¶œ. MoveSpeedëŠ” ë³´ê°„í•˜ì—¬ ë¸”ë Œë“œ íŠ¸ë¦¬ê°€ íŠ€ì§€ ì•Šê²Œ í•©ë‹ˆë‹¤.</summary>
     public void UpdateMovementAnimation(float speed, bool isGrounded)
     {
-        // ¾Ö´Ï¸ŞÀÌÅÍ°¡ ¾øÀ¸¸é ¿¡·¯¸¦ ¹æÁöÇÏ±â À§ÇØ ¿©±â¼­ ¸ØÃä´Ï´Ù.
-        if (m_ani == null) return;
-
-        // ¾Ö´Ï¸ŞÀÌÅÍÀÇ "MoveSpeed" ÆÄ¶ó¹ÌÅÍ¿¡ ÇöÀç ÀÌµ¿ ¼Óµµ¸¦ Àü´ŞÇÕ´Ï´Ù.
-        m_ani.SetFloat("MoveSpeed", speed);
-
-        // ¾Ö´Ï¸ŞÀÌÅÍÀÇ "IsGrounded" ÆÄ¶ó¹ÌÅÍ¿¡ ¶¥¿¡ ´ê¾ÆÀÖ´ÂÁö ¿©ºÎ¸¦ Àü´ŞÇÕ´Ï´Ù.
-        m_ani.SetBool("IsGrounded", isGrounded);
+        if (!EnsureCache()) return;
+        if (m_hasMoveSpeed) m_ani.SetFloat(MoveSpeedId, speed, moveSpeedDampTime, Time.deltaTime);
+        if (m_hasIsGrounded) m_ani.SetBool(IsGroundedId, isGrounded);
     }
 
-    // ¹«±â¸¦ »Ì´Â ¾Ö´Ï¸ŞÀÌ¼Ç Æ®¸®°Å¸¦ ½ÇÇàÇÕ´Ï´Ù.
-    public void PlayDrawWeapon()
+    /// <summary>ìºë¦­í„° êµì²´ ì§í›„ì²˜ëŸ¼ ë³´ê°„ ì—†ì´ ì¦‰ì‹œ ê°’ì„ ë§ì¶°ì•¼ í•  ë•Œ ì‚¬ìš©í•©ë‹ˆë‹¤.</summary>
+    public void SnapMovementAnimation(float speed, bool isGrounded)
     {
-        if (m_ani != null) m_ani.SetTrigger("DrawWeapon");
+        if (!EnsureCache()) return;
+        if (m_hasMoveSpeed) m_ani.SetFloat(MoveSpeedId, speed);
+        if (m_hasIsGrounded) m_ani.SetBool(IsGroundedId, isGrounded);
     }
 
-    // °ø°İ ¾Ö´Ï¸ŞÀÌ¼Ç Æ®¸®°Å¸¦ ½ÇÇàÇÕ´Ï´Ù.
-    public void PlayAttack()
+    // ==========================================
+    // [2] ë¬´ê¸° ì•¡ì…˜
+    // ==========================================
+    /// <summary>
+    /// ì•¡ì…˜ ìƒíƒœë¡œ ì§ì ‘ í¬ë¡œìŠ¤í˜ì´ë“œí•©ë‹ˆë‹¤.
+    /// íŠ¸ë¦¬ê±° ë°©ì‹ê³¼ ë‹¬ë¦¬ "ì†Œë¹„ë˜ì§€ ì•Šê³  ë‚¨ì•„ ìˆë‹¤ê°€ ë‚˜ì¤‘ì— ë°œë™í•˜ëŠ” íŠ¸ë¦¬ê±°" ë¬¸ì œê°€ ìƒê¸°ì§€ ì•ŠìŠµë‹ˆë‹¤.
+    /// ê°™ì€ ìƒíƒœ(Attack â†’ Attack)ë¡œë„ ì²˜ìŒë¶€í„° ë‹¤ì‹œ ì¬ìƒë©ë‹ˆë‹¤.
+    /// </summary>
+    public bool PlayAction(ActionType action, float fadeTime)
     {
-        if (m_ani != null) m_ani.SetTrigger("DoAttack");
+        if (!HasWeaponActions) return false;
+        m_ani.CrossFadeInFixedTime(GetStateId(action), fadeTime, BaseLayer, 0f);
+        return true;
     }
 
-    // ¹«±â¸¦ Áı¾î³Ö´Â ¾Ö´Ï¸ŞÀÌ¼Ç Æ®¸®°Å¸¦ ½ÇÇàÇÕ´Ï´Ù.
-    public void PlayPutWeapon()
+    /// <summary>ì•¡ì…˜ì„ ì¤‘ê°„ì— ëŠê³  ì´ë™ ìƒíƒœë¡œ ëŒì•„ê°‘ë‹ˆë‹¤. (ì¹¼ ë„£ê¸°ë¥¼ ì´ë™ìœ¼ë¡œ ì·¨ì†Œí•  ë•Œ)</summary>
+    public void ReturnToLocomotion(float fadeTime)
     {
-        if (m_ani != null) m_ani.SetTrigger("PutWeapon");
+        if (!HasWeaponActions) return;
+        m_ani.CrossFadeInFixedTime(LocomotionStateId, fadeTime, BaseLayer, 0f);
     }
 
-    // ÇöÀç ÀüÅõ °ü·Ã ¾×¼Ç ¾Ö´Ï¸ŞÀÌ¼Ç(¹ßµµ, °ø°İ, ³³µµ µî)ÀÌ Àç»ı ÁßÀÎÁö È®ÀÎÇÕ´Ï´Ù.
-    public bool IsPlayingCombatAction()
+    /// <summary>
+    /// í˜„ì¬ ìƒíƒœ, ë˜ëŠ” ì „í™˜ ì¤‘ì´ë©´ "ë„˜ì–´ê°€ëŠ” ìƒíƒœ"ê°€ Action íƒœê·¸ì¸ì§€ í™•ì¸í•©ë‹ˆë‹¤.
+    /// ì•¡ì…˜ â†’ Locomotion ì „í™˜ì´ ì‹œì‘ë˜ë©´ falseê°€ ë˜ë¯€ë¡œ, ë¸”ë Œë“œ ì•„ì›ƒê³¼ ë™ì‹œì— ì¡°ì‘ì´ ëŒì•„ì˜µë‹ˆë‹¤.
+    /// </summary>
+    public bool IsInActionState()
     {
-        if (m_ani != null)
+        if (!EnsureCache()) return false;
+        if (m_ani.IsInTransition(BaseLayer))
+            return m_ani.GetNextAnimatorStateInfo(BaseLayer).tagHash == ActionTagId;
+        return m_ani.GetCurrentAnimatorStateInfo(BaseLayer).tagHash == ActionTagId;
+    }
+
+    private static int GetStateId(ActionType action)
+    {
+        switch (action)
         {
-            // º£ÀÌ½º ·¹ÀÌ¾î(0¹ø)ÀÇ ÇöÀç ¾Ö´Ï¸ŞÀÌ¼Ç »óÅÂ Á¤º¸¸¦ °¡Á®¿É´Ï´Ù.
-            AnimatorStateInfo stateInfo = m_ani.GetCurrentAnimatorStateInfo(0);
-
-            // Àç»ı ÁßÀÎ ¾Ö´Ï¸ŞÀÌ¼Ç ÀÌ¸§ÀÌ ¾Æ·¡ ¼¼ °¡Áö Áß ÇÏ³ª¶óµµ Æ÷ÇÔµÇ¸é true¸¦ ¹İÈ¯ÇÕ´Ï´Ù.
-            return stateInfo.IsName("Drawing Weapon") ||
-                   stateInfo.IsName("Attack Weapon") ||
-                   stateInfo.IsName("Putting Weapon");
+            case ActionType.DrawSword: return DrawStateId;
+            case ActionType.Attack: return AttackStateId;
+            default: return PutStateId;
         }
-        return false;
     }
 }

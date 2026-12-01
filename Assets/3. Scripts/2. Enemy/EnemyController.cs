@@ -1,63 +1,94 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-// ¸ó½ºÅÍ ¿ÀºêÁ§Æ®¿¡ ¹İµå½Ã ÇÊ¿äÇÑ ÄÄÆ÷³ÍÆ®µéÀÌ ÀÚµ¿À¸·Î Ãß°¡µÇµµ·Ï °­Á¦ÇÕ´Ï´Ù.
+/// <summary>
+/// í•„ë“œ ëª¬ìŠ¤í„°ì˜ AI. ì‹œì‘ ìœ„ì¹˜ ì£¼ë³€ì„ ë°°íšŒí•˜ë‹¤ê°€ ì‹œì•¼(ê±°ë¦¬Â·ê°ë„Â·ê°€ë¦¼)ì— í”Œë ˆì´ì–´ê°€ ë“¤ì–´ì˜¤ë©´ ì¶”ì í•˜ê³ ,
+/// ì‹œì‘ ìœ„ì¹˜ì—ì„œ ë„ˆë¬´ ë©€ì–´ì§€ë©´ ëŒì•„ê°‘ë‹ˆë‹¤. í”Œë ˆì´ì–´ì™€ ë¶€ë”ªíˆê±°ë‚˜ í”Œë ˆì´ì–´ì˜ í•„ë“œ ë² ê¸°ì— ë§ìœ¼ë©´ ì „íˆ¬ê°€ ì‹œì‘ë©ë‹ˆë‹¤.
+/// ìˆ˜ì¹˜ëŠ” EnemyDataSOì˜ "í•„ë“œ ë°°íšŒ / ì¶”ì " í•­ëª©ì—ì„œ ì¡°ì ˆí•©ë‹ˆë‹¤.
+/// </summary>
 [RequireComponent(typeof(CapsuleCollider))]
 [RequireComponent(typeof(NavMeshAgent))]
 public class EnemyController : MonoBehaviour
 {
-    [Header("¿¡³Ê¹Ì µ¥ÀÌÅÍ")]
-    public EnemyDataSO m_eData; // ¸ó½ºÅÍÀÇ ´É·ÂÄ¡¿Í ¼³Á¤°ª(ÀÌµ¿ ¼Óµµ, ½Ã¾ß°¢ µî)À» ´ãÀº µ¥ÀÌÅÍ ÆÄÀÏ
+    [Header("ì—ë„ˆë¯¸ ë°ì´í„°")]
+    public EnemyDataSO m_eData; // ëª¬ìŠ¤í„°ì˜ ëŠ¥ë ¥ì¹˜ì™€ ì„¤ì •ê°’(ì´ë™ ì†ë„, ì‹œì•¼ê° ë“±)ì„ ë‹´ì€ ë°ì´í„° íŒŒì¼
 
-    [Header("´ë»ó ¼³Á¤")]
-    public Transform playerTarget; // ¸ó½ºÅÍ°¡ ÃßÀûÇØ¾ß ÇÒ ÇÃ·¹ÀÌ¾îÀÇ À§Ä¡ Á¤º¸
+    [SerializeField, Tooltip("ì´ í•„ë“œ ë°°ì¹˜ì˜ ì ì„ ì²˜ìŒ ì²˜ì¹˜í•˜ë©´ íŒŒí‹° ë ˆë²¨ 2ë¥¼ í•´ê¸ˆí•©ë‹ˆë‹¤.")]
+    private bool grantsStartingLevelUp;
 
-    private Animator m_ani; // ¾Ö´Ï¸ŞÀÌ¼ÇÀ» Á¦¾îÇÏ±â À§ÇÑ ÄÄÆ÷³ÍÆ®
-    private NavMeshAgent m_agent; // À¯´ÏÆ¼ ³»ºñ¸Ş½Ã¸¦ ÀÌ¿ëÇØ ±æÀ» Ã£°í ÀÌµ¿ÇÏ°Ô ¸¸µå´Â ÄÄÆ÷³ÍÆ®
+    internal bool GrantsStartingLevelUp => grantsStartingLevelUp;
 
-    private Vector3 startPosition; // ¸ó½ºÅÍ°¡ Ã³À½ »ı¼ºµÇ¾ú°Å³ª µ¹¾Æ°¡¾ß ÇÒ ¿ø·¡ ÀÚ¸®
-    private bool isChasing = false; // ÇöÀç ÇÃ·¹ÀÌ¾î¸¦ ÃßÀû ÁßÀÎÁö ¿©ºÎ
-    private bool isReturning = false; // ¿ø·¡ ÀÚ¸®·Î º¹±Í ÁßÀÎÁö ¿©ºÎ
+    [Header("ëŒ€ìƒ ì„¤ì •")]
+    public Transform playerTarget; // ëª¬ìŠ¤í„°ê°€ ì¶”ì í•´ì•¼ í•  í”Œë ˆì´ì–´ì˜ ìœ„ì¹˜ ì •ë³´
+
+    private Animator m_ani; // ì• ë‹ˆë©”ì´ì…˜ì„ ì œì–´í•˜ê¸° ìœ„í•œ ì»´í¬ë„ŒíŠ¸
+    private NavMeshAgent m_agent; // ìœ ë‹ˆí‹° ë‚´ë¹„ë©”ì‹œë¥¼ ì´ìš©í•´ ê¸¸ì„ ì°¾ê³  ì´ë™í•˜ê²Œ ë§Œë“œëŠ” ì»´í¬ë„ŒíŠ¸
+
+    private Vector3 startPosition; // ëª¬ìŠ¤í„°ê°€ ì²˜ìŒ ìƒì„±ë˜ì—ˆê±°ë‚˜ ëŒì•„ê°€ì•¼ í•  ì›ë˜ ìë¦¬
+    private bool isChasing = false; // í˜„ì¬ í”Œë ˆì´ì–´ë¥¼ ì¶”ì  ì¤‘ì¸ì§€ ì—¬ë¶€
+    private bool isReturning = false; // ì›ë˜ ìë¦¬ë¡œ ë³µê·€ ì¤‘ì¸ì§€ ì—¬ë¶€
+
+    /// <summary>
+    /// í•„ë“œ ëª¬ìŠ¤í„° ê³ ìœ  ID (ì”¬ ì´ë¦„ + ê³„ì¸µ ê²½ë¡œ + ë°°ì¹˜ ìœ„ì¹˜).
+    /// ì”¬ì„ ë‹¤ì‹œ ë¶ˆëŸ¬ì™€ë„ ê°™ì€ ëª¬ìŠ¤í„°ëŠ” ê°™ì€ IDë¥¼ ê°€ì§€ë¯€ë¡œ, ì“°ëŸ¬ëœ¨ë¦° ëª¬ìŠ¤í„°ë¥¼ ê¸°ì–µí•˜ëŠ” ë° ì‚¬ìš©í•©ë‹ˆë‹¤.
+    /// </summary>
+    public string EncounterId { get; private set; }
 
     private void Awake()
     {
-        // ÄÄÆ÷³ÍÆ®¿Í ÃÊ±â À§Ä¡ ¼¼ÆÃ
+        // ì»´í¬ë„ŒíŠ¸ì™€ ì´ˆê¸° ìœ„ì¹˜ ì„¸íŒ…
         m_agent = GetComponent<NavMeshAgent>();
         m_ani = GetComponentInChildren<Animator>();
-        startPosition = transform.position; // °ÔÀÓ ½ÃÀÛ ½ÃÁ¡ÀÇ À§Ä¡¸¦ ¿ø·¡ ÀÚ¸®·Î ±â¾ï
+        startPosition = transform.position; // ê²Œì„ ì‹œì‘ ì‹œì ì˜ ìœ„ì¹˜ë¥¼ ì›ë˜ ìë¦¬ë¡œ ê¸°ì–µ
+        EncounterId = BuildEncounterId();
 
-        FindPlayerTarget(); // °ÔÀÓ ³»¿¡¼­ ÇÃ·¹ÀÌ¾î¸¦ Ã£¾Æ ´ë»ó ¼³Á¤
+        FindPlayerTarget(); // ê²Œì„ ë‚´ì—ì„œ í”Œë ˆì´ì–´ë¥¼ ì°¾ì•„ ëŒ€ìƒ ì„¤ì •
+    }
+
+    private void Start()
+    {
+        // ì´ë¯¸ ì“°ëŸ¬ëœ¨ë¦° ëª¬ìŠ¤í„°ëŠ” í•„ë“œì— ë‹¤ì‹œ ë‚˜íƒ€ë‚˜ì§€ ì•ŠìŠµë‹ˆë‹¤.
+        if (GameManager.Instance != null && GameManager.Instance.IsEncounterDefeated(EncounterId))
+            gameObject.SetActive(false);
+    }
+
+    private string BuildEncounterId()
+    {
+        var path = new System.Text.StringBuilder(transform.name);
+        for (Transform t = transform.parent; t != null; t = t.parent) path.Insert(0, t.name + "/");
+        Vector3Int cell = Vector3Int.RoundToInt(startPosition * 10f);
+        return $"{gameObject.scene.name}/{path}@{cell.x},{cell.y},{cell.z}";
     }
 
     private void Update()
     {
         if (m_eData == null) return;
 
-        // ÇÃ·¹ÀÌ¾î Á¤º¸¸¦ ¾ÆÁ÷ ¸ø Ã£¾Ò´Ù¸é °è¼ÓÇØ¼­ Ã£±â ½Ãµµ
+        // í”Œë ˆì´ì–´ ì •ë³´ë¥¼ ì•„ì§ ëª» ì°¾ì•˜ë‹¤ë©´ ê³„ì†í•´ì„œ ì°¾ê¸° ì‹œë„
         if (playerTarget == null)
         {
             FindPlayerTarget();
         }
 
-        // 1. º¹±Í »óÅÂ ·ÎÁ÷ ÃÖ¿ì¼± Ã³¸® (¿ø·¡ ÀÚ¸®·Î µ¹¾Æ°¡´Â ÁßÀÏ ¶§)
+        // 1. ë³µê·€ ìƒíƒœ ë¡œì§ ìµœìš°ì„  ì²˜ë¦¬ (ì›ë˜ ìë¦¬ë¡œ ëŒì•„ê°€ëŠ” ì¤‘ì¼ ë•Œ)
         if (isReturning)
         {
             ReturnToStartPos();
             UpdateAnimation();
-            return; // º¹±Í Áß¿¡´Â ½Ã¾ß °Ë»ç³ª ÃßÀûÀ» ÇÏÁö ¾Ê°í ¾Æ·¡ ÄÚµå¸¦ ¹«½ÃÇÕ´Ï´Ù.
+            return; // ë³µê·€ ì¤‘ì—ëŠ” ì‹œì•¼ ê²€ì‚¬ë‚˜ ì¶”ì ì„ í•˜ì§€ ì•Šê³  ì•„ë˜ ì½”ë“œë¥¼ ë¬´ì‹œí•©ë‹ˆë‹¤.
         }
 
-        // 2. ÇÑ°è °Å¸® ÀÌÅ» °Ë»ç (¸ñÁÙ ½Ã½ºÅÛ: ³Ê¹« ¸Ö¸® ÂÑ¾Æ¿Ô´ÂÁö È®ÀÎ)
+        // 2. í•œê³„ ê±°ë¦¬ ì´íƒˆ ê²€ì‚¬ (ëª©ì¤„ ì‹œìŠ¤í…œ: ë„ˆë¬´ ë©€ë¦¬ ì«“ì•„ì™”ëŠ”ì§€ í™•ì¸)
         float distanceFromStart = Vector3.Distance(transform.position, startPosition);
         if (distanceFromStart > m_eData.maxChaseDistance)
         {
-            // ¼³Á¤µÈ ÃÖ´ë ÃßÀû °Å¸®¸¦ ¹ş¾î³ª¸é ÃßÀûÀ» ¸ØÃß°í º¹±Í ¸ğµå·Î ÀüÈ¯
+            // ì„¤ì •ëœ ìµœëŒ€ ì¶”ì  ê±°ë¦¬ë¥¼ ë²—ì–´ë‚˜ë©´ ì¶”ì ì„ ë©ˆì¶”ê³  ë³µê·€ ëª¨ë“œë¡œ ì „í™˜
             isChasing = false;
             isReturning = true;
         }
         else
         {
-            // ÇÑ°è °Å¸® ¾ÈÂÊÀÌ¶ó¸é ÇÃ·¹ÀÌ¾î°¡ ½Ã¾ß¿¡ µé¾î¿Ô´ÂÁö Á¤»óÀûÀ¸·Î °Ë»ç
+            // í•œê³„ ê±°ë¦¬ ì•ˆìª½ì´ë¼ë©´ í”Œë ˆì´ì–´ê°€ ì‹œì•¼ì— ë“¤ì–´ì™”ëŠ”ì§€ ì •ìƒì ìœ¼ë¡œ ê²€ì‚¬
             if (playerTarget != null)
             {
                 isChasing = CheckFieldOfView();
@@ -68,7 +99,7 @@ public class EnemyController : MonoBehaviour
             }
         }
 
-        // 3. »óÅÂ¿¡ µû¸¥ Çàµ¿ ½ÇÇà (ÃßÀû ÁßÀÌ¸é ÇÃ·¹ÀÌ¾î ÂÑ±â, ¾Æ´Ï¸é ¹èÈ¸ÇÏ±â)
+        // 3. ìƒíƒœì— ë”°ë¥¸ í–‰ë™ ì‹¤í–‰ (ì¶”ì  ì¤‘ì´ë©´ í”Œë ˆì´ì–´ ì«“ê¸°, ì•„ë‹ˆë©´ ë°°íšŒí•˜ê¸°)
         if (isChasing)
         {
             ChasePlayer();
@@ -78,67 +109,70 @@ public class EnemyController : MonoBehaviour
             Wander();
         }
 
-        UpdateAnimation(); // ÀÌµ¿ ¼Óµµ¿¡ ¸ÂÃç ¾Ö´Ï¸ŞÀÌ¼Ç µ¿±âÈ­
+        UpdateAnimation(); // ì´ë™ ì†ë„ì— ë§ì¶° ì• ë‹ˆë©”ì´ì…˜ ë™ê¸°í™”
     }
 
     /// <summary>
-    /// ÇÃ·¹ÀÌ¾î°¡ ¸ó½ºÅÍÀÇ ½Ã¾ß ¹üÀ§, °¢µµ ³»¿¡ ÀÖ°í Àå¾Ö¹°¿¡ °¡·ÁÁöÁö ¾Ê¾Ò´ÂÁö °Ë»çÇÕ´Ï´Ù.
+    /// í”Œë ˆì´ì–´ê°€ ëª¬ìŠ¤í„°ì˜ ì‹œì•¼ ë²”ìœ„, ê°ë„ ë‚´ì— ìˆê³  ì¥ì• ë¬¼ì— ê°€ë ¤ì§€ì§€ ì•Šì•˜ëŠ”ì§€ ê²€ì‚¬í•©ë‹ˆë‹¤.
     /// </summary>
     private bool CheckFieldOfView()
     {
         if (playerTarget == null) return false;
 
-        // 1. °Å¸® °Ë»ç: Å½Áö ¹İ°æº¸´Ù ¸Ö¸® ÀÖÀ¸¸é ½Ã¾ß¿¡ ¾ø´Â °ÍÀ¸·Î Ã³¸®
+        // 1. ê±°ë¦¬ ê²€ì‚¬: íƒì§€ ë°˜ê²½ë³´ë‹¤ ë©€ë¦¬ ìˆìœ¼ë©´ ì‹œì•¼ì— ì—†ëŠ” ê²ƒìœ¼ë¡œ ì²˜ë¦¬
         float distanceToPlayer = Vector3.Distance(transform.position, playerTarget.position);
         if (distanceToPlayer > m_eData.detectionRadius) return false;
 
-        // 2. ½Ã¾ß°¢ °Ë»ç: ¸ó½ºÅÍ°¡ ¹Ù¶óº¸´Â ¹æÇâ°ú ÇÃ·¹ÀÌ¾î ¹æÇâ »çÀÌÀÇ °¢µµ¸¦ °è»ê
+        // 2. ì‹œì•¼ê° ê²€ì‚¬: ëª¬ìŠ¤í„°ê°€ ë°”ë¼ë³´ëŠ” ë°©í–¥ê³¼ í”Œë ˆì´ì–´ ë°©í–¥ ì‚¬ì´ì˜ ê°ë„ë¥¼ ê³„ì‚°
         Vector3 directionToPlayer = (playerTarget.position - transform.position).normalized;
         float angle = Vector3.Angle(transform.forward, directionToPlayer);
 
-        // °è»êµÈ °¢µµ°¡ ¼³Á¤µÈ ½Ã¾ß°¢ÀÇ Àı¹İº¸´Ù Å©¸é ½Ã¾ß ¹üÀ§ ¹ÛÀ¸·Î ÆÇ´Ü
+        // ê³„ì‚°ëœ ê°ë„ê°€ ì„¤ì •ëœ ì‹œì•¼ê°ì˜ ì ˆë°˜ë³´ë‹¤ í¬ë©´ ì‹œì•¼ ë²”ìœ„ ë°–ìœ¼ë¡œ íŒë‹¨
         if (angle > m_eData.viewAngle / 2f) return false;
 
-        // 3. Àå¾Ö¹° °Ë»ç(Line of Sight): ´«³ôÀÌ¿¡¼­ ÇÃ·¹ÀÌ¾îÀÇ ¸öÅëÀ» ÇâÇØ ·¹ÀÌÀú(Raycast) ¹ß»ç
+        // 3. ì¥ì• ë¬¼ ê²€ì‚¬(Line of Sight): ëˆˆë†’ì´ì—ì„œ í”Œë ˆì´ì–´ì˜ ëª¸í†µì„ í–¥í•´ ë ˆì´ì €(Raycast) ë°œì‚¬
         Vector3 rayOrigin = transform.position + (Vector3.up * m_eData.eyeHeight);
         Vector3 rayDirection = (playerTarget.position + (Vector3.up * 1f)) - rayOrigin;
 
-        // ·¹ÀÌÀú°¡ ¹«¾ğ°¡¿¡ ºÎµúÇûÀ» ¶§, ±× ºÎµúÈù ´ë»óÀÌ ÇÃ·¹ÀÌ¾î º»ÀÎÀÎÁö È®ÀÎ
+        // ë ˆì´ì €ê°€ ë¬´ì–¸ê°€ì— ë¶€ë”ªí˜”ì„ ë•Œ, ê·¸ ë¶€ë”ªíŒ ëŒ€ìƒì´ í”Œë ˆì´ì–´ ë³¸ì¸ì¸ì§€ í™•ì¸
         if (Physics.Raycast(rayOrigin, rayDirection.normalized, out RaycastHit hit, m_eData.detectionRadius))
         {
-            if (hit.transform == playerTarget)
+            // í”Œë ˆì´ì–´ì˜ ìì‹(ìºë¦­í„° ëª¨ë¸)ì´ë‚˜ ë¶€ëª¨(ë£¨íŠ¸)ì— ë§ì•„ë„ í”Œë ˆì´ì–´ë¡œ ì¸ì •í•©ë‹ˆë‹¤.
+            if (hit.transform == playerTarget || hit.transform.IsChildOf(playerTarget) || playerTarget.IsChildOf(hit.transform))
             {
-                return true; // °Å¸®, °¢µµ, Àå¾Ö¹° °Ë»ç¸¦ ¸ğµÎ Åë°úÇÏ¸é ÇÃ·¹ÀÌ¾î°¡ º¸ÀÎ´Ù°í ÆÇ´Ü
+                return true; // ê±°ë¦¬, ê°ë„, ì¥ì• ë¬¼ ê²€ì‚¬ë¥¼ ëª¨ë‘ í†µê³¼í•˜ë©´ í”Œë ˆì´ì–´ê°€ ë³´ì¸ë‹¤ê³  íŒë‹¨
             }
         }
 
-        // »çÀÌ¿¡ º®ÀÌ³ª Àå¾Ö¹°ÀÌ ÀÖ¾î ·¹ÀÌÀú°¡ °¡·ÁÁ³´Ù¸é º¸ÀÌÁö ¾Ê´Â °ÍÀ¸·Î Ã³¸®
+        // ì‚¬ì´ì— ë²½ì´ë‚˜ ì¥ì• ë¬¼ì´ ìˆì–´ ë ˆì´ì €ê°€ ê°€ë ¤ì¡Œë‹¤ë©´ ë³´ì´ì§€ ì•ŠëŠ” ê²ƒìœ¼ë¡œ ì²˜ë¦¬
         return false;
     }
 
-    // ¾À¿¡¼­ "Player" ÅÂ±×¸¦ °¡Áø ¿ÀºêÁ§Æ®¸¦ Ã£¾Æ ÇÃ·¹ÀÌ¾î Å¸°ÙÀ¸·Î ÁöÁ¤ÇÏ´Â ÇÔ¼ö
+    // ì”¬ì—ì„œ "Player" íƒœê·¸ë¥¼ ê°€ì§„ ì˜¤ë¸Œì íŠ¸ë¥¼ ì°¾ì•„ í”Œë ˆì´ì–´ íƒ€ê²Ÿìœ¼ë¡œ ì§€ì •í•˜ëŠ” í•¨ìˆ˜
     private void FindPlayerTarget()
     {
         GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
         if (playerObj != null)
         {
-            playerTarget = playerObj.transform;
+            // ìºë¦­í„° ëª¨ë¸(ìì‹)ë„ Player íƒœê·¸ë¥¼ ê°–ê³  ìˆìœ¼ë¯€ë¡œ, ì‹¤ì œë¡œ ì›€ì§ì´ëŠ” ë£¨íŠ¸(CharacterController)ë¥¼ ëŒ€ìƒìœ¼ë¡œ ì‚¼ìŠµë‹ˆë‹¤.
+            CharacterController cc = playerObj.GetComponentInParent<CharacterController>();
+            playerTarget = cc != null ? cc.transform : playerObj.transform;
         }
     }
 
-    // ÇÃ·¹ÀÌ¾î¸¦ ÃßÀûÇÒ ¶§ ½ÇÇàµÇ´Â ÇÔ¼ö
+    // í”Œë ˆì´ì–´ë¥¼ ì¶”ì í•  ë•Œ ì‹¤í–‰ë˜ëŠ” í•¨ìˆ˜
     private void ChasePlayer()
     {
-        m_agent.speed = m_eData.chaseSpeed; // ÃßÀû ¼Óµµ·Î º¯°æ
-        m_agent.SetDestination(playerTarget.position); // ³»ºñ°ÔÀÌ¼Ç ¸ñÀûÁö¸¦ ÇÃ·¹ÀÌ¾î À§Ä¡·Î ¼³Á¤
+        m_agent.speed = m_eData.chaseSpeed; // ì¶”ì  ì†ë„ë¡œ ë³€ê²½
+        m_agent.SetDestination(playerTarget.position); // ë‚´ë¹„ê²Œì´ì…˜ ëª©ì ì§€ë¥¼ í”Œë ˆì´ì–´ ìœ„ì¹˜ë¡œ ì„¤ì •
     }
 
-    // Æò¼Ò¿¡ ÁÖº¯À» µ¹¾Æ´Ù´Ï¸ç ¹èÈ¸ÇÒ ¶§ ½ÇÇàµÇ´Â ÇÔ¼ö
+    // í‰ì†Œì— ì£¼ë³€ì„ ëŒì•„ë‹¤ë‹ˆë©° ë°°íšŒí•  ë•Œ ì‹¤í–‰ë˜ëŠ” í•¨ìˆ˜
     private void Wander()
     {
-        m_agent.speed = m_eData.patrolSpeed; // ¼øÂû/¹èÈ¸ ¼Óµµ·Î º¯°æ
+        m_agent.speed = m_eData.patrolSpeed; // ìˆœì°°/ë°°íšŒ ì†ë„ë¡œ ë³€ê²½
 
-        // ¸ñÀûÁö¿¡ °ÅÀÇ ´Ù µµÂøÇß°Å³ª °¥ °÷ÀÌ ¾ø´Ù¸é »õ·Î¿î ¹«ÀÛÀ§ Àå¼Ò ¼±Á¤
+        // ëª©ì ì§€ì— ê±°ì˜ ë‹¤ ë„ì°©í–ˆê±°ë‚˜ ê°ˆ ê³³ì´ ì—†ë‹¤ë©´ ìƒˆë¡œìš´ ë¬´ì‘ìœ„ ì¥ì†Œ ì„ ì •
         if (!m_agent.hasPath || m_agent.remainingDistance <= m_agent.stoppingDistance)
         {
             Vector3 randomDirection = Random.insideUnitSphere * m_eData.patrolRadius;
@@ -147,25 +181,25 @@ public class EnemyController : MonoBehaviour
             NavMeshHit hit;
             if (NavMesh.SamplePosition(randomDirection, out hit, m_eData.patrolRadius, 1))
             {
-                m_agent.SetDestination(hit.position); // ¹«ÀÛÀ§·Î »ÌÈù ÀÌµ¿ °¡´ÉÇÑ À§Ä¡·Î ¸ñÀûÁö ¼³Á¤
+                m_agent.SetDestination(hit.position); // ë¬´ì‘ìœ„ë¡œ ë½‘íŒ ì´ë™ ê°€ëŠ¥í•œ ìœ„ì¹˜ë¡œ ëª©ì ì§€ ì„¤ì •
             }
         }
     }
 
-    // ÃÖ´ë ÃßÀû °Å¸®¸¦ ¹ş¾î³µÀ» ¶§ ¿ø·¡ ÀÚ¸®·Î µÇµ¹¾Æ°¡´Â ÇÔ¼ö
+    // ìµœëŒ€ ì¶”ì  ê±°ë¦¬ë¥¼ ë²—ì–´ë‚¬ì„ ë•Œ ì›ë˜ ìë¦¬ë¡œ ë˜ëŒì•„ê°€ëŠ” í•¨ìˆ˜
     private void ReturnToStartPos()
     {
-        m_agent.speed = m_eData.patrolSpeed; // µ¹¾Æ°¥ ¶§´Â ¹èÈ¸ ¼Óµµ·Î ÀÌµ¿
-        m_agent.SetDestination(startPosition); // ¸ñÀûÁö¸¦ Ã³À½ »ı¼ºµÇ¾ú´ø À§Ä¡·Î ¼³Á¤
+        m_agent.speed = m_eData.patrolSpeed; // ëŒì•„ê°ˆ ë•ŒëŠ” ë°°íšŒ ì†ë„ë¡œ ì´ë™
+        m_agent.SetDestination(startPosition); // ëª©ì ì§€ë¥¼ ì²˜ìŒ ìƒì„±ë˜ì—ˆë˜ ìœ„ì¹˜ë¡œ ì„¤ì •
 
-        // ¿ø·¡ ÀÚ¸®¿¡ °ÅÀÇ µµÂøÇß´ÂÁö °Ë»ç
+        // ì›ë˜ ìë¦¬ì— ê±°ì˜ ë„ì°©í–ˆëŠ”ì§€ ê²€ì‚¬
         if (!m_agent.pathPending && m_agent.remainingDistance <= m_agent.stoppingDistance)
         {
-            isReturning = false; // º¹±Í ¿Ï·á Ã³¸®ÇÏ¿© ´Ù½Ã Æò»ó½Ã »óÅÂ·Î µ¹¾Æ°¨
+            isReturning = false; // ë³µê·€ ì™„ë£Œ ì²˜ë¦¬í•˜ì—¬ ë‹¤ì‹œ í‰ìƒì‹œ ìƒíƒœë¡œ ëŒì•„ê°
         }
     }
 
-    // ¸ó½ºÅÍÀÇ ÀÌµ¿ ¼Óµµ¸¦ °è»êÇØ ¾Ö´Ï¸ŞÀÌ¼Ç ÆÄ¶ó¹ÌÅÍ(MoveSpeed)¿¡ Àü´ŞÇÏ´Â ÇÔ¼ö
+    // ëª¬ìŠ¤í„°ì˜ ì´ë™ ì†ë„ë¥¼ ê³„ì‚°í•´ ì• ë‹ˆë©”ì´ì…˜ íŒŒë¼ë¯¸í„°(MoveSpeed)ì— ì „ë‹¬í•˜ëŠ” í•¨ìˆ˜
     private void UpdateAnimation()
     {
         Vector3 horizontalVelocity = new Vector3(m_agent.velocity.x, 0f, m_agent.velocity.z);

@@ -1,62 +1,329 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+/// <summary>
+/// ì”¬ì´ ë°”ë€Œì–´ë„ ìœ ì§€ë˜ëŠ” ê²Œì„ ì „ì²´ ìƒíƒœë¥¼ ê´€ë¦¬í•©ë‹ˆë‹¤. (ì‹±ê¸€í†¤, DontDestroyOnLoad)
+/// - íŒŒí‹° êµ¬ì„±ê³¼ í˜„ì¬ ì¡°ì‘ ìºë¦­í„°
+/// - í•„ë“œ â†” ì „íˆ¬ ì—°ê²°: ë§ˆì£¼ì¹œ ëª¬ìŠ¤í„°, ì„ ì œê³µê²© ì—¬ë¶€, ì „íˆ¬ í›„ ëŒì•„ì˜¬ ìœ„ì¹˜
+/// - ì „íˆ¬ë¥¼ ë„˜ì–´ ìœ ì§€ë˜ëŠ” ìƒíƒœ: íŒŒí‹°ì› HP, ì“°ëŸ¬ëœ¨ë¦° ëª¬ìŠ¤í„° ëª©ë¡
+///
+/// HPëŠ” PlayerDataSOì— ì§ì ‘ ì“°ì§€ ì•ŠìŠµë‹ˆë‹¤. ì—ë””í„°ì—ì„œ SOë¥¼ ë°”ê¾¸ë©´ ì—ì…‹ íŒŒì¼ ìì²´ê°€ ë°”ë€Œì–´
+/// í”Œë ˆì´ë¥¼ ëë‚´ë„ ê°’ì´ ë‚¨ê¸° ë•Œë¬¸ì…ë‹ˆë‹¤. SOì˜ currentHealthëŠ” "ê²Œì„ ì‹œì‘ ì‹œ HP"ë¡œë§Œ ì‚¬ìš©í•©ë‹ˆë‹¤.
+/// </summary>
 public class GameManager : MonoBehaviour
 {
-    // ½Ì±ÛÅæ ÆĞÅÏ Àû¿ë: ¾ÀÀÌ ÀüÈ¯µÇ¾îµµ ÆÄ±«µÇÁö ¾Ê°í À¯ÁöµÇ´Â Àü¿ª ¸Å´ÏÀú Å¬·¡½º
     public static GameManager Instance { get; private set; }
 
-    [Header("ÆÄÆ¼ ½Ã½ºÅÛ µ¥ÀÌÅÍ")]
-    // ÀüÃ¼ ÆÄÆ¼¿ø ¸ñ·Ï (°ÔÀÓ ½ÃÀÛ Àü ÀÎ½ºÆåÅÍ¿¡¼­ SO ¿¡¼ÂµéÀ» ¹Ì¸® µî·Ï)
+    [Header("íŒŒí‹° ì‹œìŠ¤í…œ ë°ì´í„°")]
+    [Tooltip("ì „ì²´ íŒŒí‹°ì› ëª©ë¡ (ê²Œì„ ì‹œì‘ ì „ ì¸ìŠ¤í™í„°ì—ì„œ SO ì—ì…‹ë“¤ì„ ë¯¸ë¦¬ ë“±ë¡)")]
     public PlayerDataSO[] partyMembers;
 
-    // ÇöÀç ¸Ê¿¡¼­ Á¶Á¾ ÁßÀÎ Ä³¸¯ÅÍÀÇ ÀÎµ¦½º (PartyManager°¡ ÀÌ °ªÀ» ÂüÁ¶ÇÏ°í º¯°æÇÔ)
+    [Tooltip("í˜„ì¬ í•„ë“œì—ì„œ ì¡°ì‘ ì¤‘ì¸ ìºë¦­í„°ì˜ ì¸ë±ìŠ¤ (PartyManagerê°€ ê°±ì‹ í•˜ê³  ì°¸ì¡°í•¨)")]
     public int currentPartyIndex = 0;
 
-    [Header("ÇöÀç È°¼º ÇÃ·¹ÀÌ¾î (ÀÚµ¿ °»½Å)")]
-    // PartyManager°¡ Ä³¸¯ÅÍ¸¦ ±³Ã¼ÇÒ ¶§¸¶´Ù ÀÚµ¿À¸·Î µ¤¾î¾º¿öÁÖ´Â ÇöÀç Á¶Á¾ Ä³¸¯ÅÍ µ¥ÀÌÅÍ
+    [Header("í˜„ì¬ í™œì„± í”Œë ˆì´ì–´ (ìë™ ê°±ì‹ )")]
+    [Tooltip("PartyManagerê°€ ìºë¦­í„°ë¥¼ êµì²´í•  ë•Œë§ˆë‹¤ ìë™ìœ¼ë¡œ ê°±ì‹ í•˜ëŠ” í˜„ì¬ ì¡°ì‘ ìºë¦­í„° ë°ì´í„°")]
     public PlayerDataSO playerData;
 
-    [Header("ÀüÅõ ÁøÀÔ µ¥ÀÌÅÍ")]
-    public EnemyDataSO encounteredMonster; // ÀüÅõ ÁøÀÔ ½Ã ¸¶ÁÖÄ£ ¸ó½ºÅÍÀÇ µ¥ÀÌÅÍ (SO)
+    /// <summary>ì´ë²ˆ ì „íˆ¬ì— ë‚˜ì˜¤ëŠ” ëª¬ìŠ¤í„°ë“¤ (BattleManagerê°€ ì  ìŠ¤í…Œì´ì…˜ì— ë°°ì¹˜). ì§€ê¸ˆ í•„ë“œì—ì„œëŠ” 1ë§ˆë¦¬ì”© ë§ˆì£¼ì¹©ë‹ˆë‹¤.</summary>
+    public IReadOnlyList<EnemyDataSO> EncounteredMonsters => m_encounteredMonsters;
+    private readonly List<EnemyDataSO> m_encounteredMonsters = new List<EnemyDataSO>();
 
-    private bool isTransitioning = false; // Áßº¹ ÀüÅõ ÀüÈ¯À» ¹æÁöÇÏ±â À§ÇÑ ÇÃ·¡±× º¯¼ö
+    [Header("ì „íˆ¬ í›„ ì²˜ë¦¬")]
+    [SerializeField, Tooltip("í•„ë“œë¡œ ëŒì•„ì˜¨ ì§í›„ ì´ ì‹œê°„(ì´ˆ) ë™ì•ˆì€ ì „íˆ¬ê°€ ë‹¤ì‹œ ì‹œì‘ë˜ì§€ ì•ŠìŠµë‹ˆë‹¤. (ì£¼ë³€ ëª¬ìŠ¤í„°ì—ê²Œ ë°”ë¡œ ë‹¤ì‹œ ì¡íˆëŠ” ê²ƒ ë°©ì§€)")]
+    private float battleCooldownAfterReturn = 2f;
+    [SerializeField, Tooltip("ì „íˆ¬ ì¤‘ ì“°ëŸ¬ì§„ íŒŒí‹°ì›ì´ ìŠ¹ë¦¬ í›„ ê°–ê²Œ ë˜ëŠ” HP")]
+    private int reviveHPAfterVictory = 1;
+
+    /// <summary>ì´ë²ˆ ì „íˆ¬ê°€ í•„ë“œ ì„ ì œê³µê²©ìœ¼ë¡œ ì‹œì‘ë˜ì—ˆëŠ”ì§€ (BattleManagerê°€ ì½ìŒ)</summary>
+    public bool PlayerFirstStrike { get; private set; }
+    public bool IsTransitioningToBattle => isTransitioning;
+
+    public int PartyLevel { get; private set; } = 1;
+
+    private readonly HashSet<RuneType> acquiredRunes = new();
+    private readonly Dictionary<PlayerDataSO, RuneType> equippedRunes = new();
+    private readonly Dictionary<PlayerDataSO, BattleSkill[]> equippedSkills = new();
+    private bool m_currentEncounterGrantsLevelUp;
+
+    private int[] m_partyHP;
+    private readonly HashSet<string> m_defeatedEncounters = new HashSet<string>();
+    private string m_currentEncounterId;
+    private bool m_hasReturnPoint;
+    private Vector3 m_returnPosition;
+    private Quaternion m_returnRotation;
+    private float m_battleBlockedUntil;
+    private bool m_lastBattleWon = true;
+    private bool m_showPartyOnFieldReturn;
+
+    private bool isTransitioning = false; // ì¤‘ë³µ ì „íˆ¬ ì „í™˜ì„ ë§‰ê¸° ìœ„í•œ í”Œë˜ê·¸
 
     private void Awake()
     {
-        // ½Ì±ÛÅæ ÃÊ±âÈ­: ÀÌ¹Ì Á¸ÀçÇÏÁö ¾ÊÀ¸¸é ÀÚ½ÅÀ» µî·ÏÇÏ°í ¾À ÀüÈ¯ ½Ã ÆÄ±«µÇÁö ¾Êµµ·Ï ¼³Á¤
+        // ì‹±ê¸€í†¤ ì´ˆê¸°í™”: ì´ë¯¸ ì¡´ì¬í•˜ì§€ ì•Šìœ¼ë©´ ìì‹ ì„ ë“±ë¡í•˜ê³  ì”¬ ì „í™˜ ì‹œ íŒŒê´´ë˜ì§€ ì•Šë„ë¡ ì„¤ì •
         if (Instance == null)
         {
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            InitPartyHP();
+            SceneManager.sceneLoaded += OnSceneLoaded;
         }
         else
         {
-            Destroy(gameObject); // Áßº¹ »ı¼ºµÈ GameManager ÆÄ±«
+            Destroy(gameObject); // ì¤‘ë³µ ìƒì„±ëœ GameManager íŒŒê´´
         }
     }
 
-    // ¿ÜºÎ(¿¹: ¸ó½ºÅÍ¿Í Ãæµ¹ µî)¿¡¼­ ÀüÅõ ÀüÈ¯À» ¿äÃ»ÇÒ ¶§ È£ÃâÇÏ´Â ÇÔ¼ö
-    public void StartBattleTransition(EnemyDataSO targetMonsterData)
+    private void RespawnDefeatedFieldEnemies()
     {
-        if (isTransitioning) return; // ÀÌ¹Ì ÀüÈ¯ ÁßÀÌ¸é Áßº¹ ½ÇÇà ¹æÁö
+        Scene field = SceneManager.GetActiveScene();
+        if (field.name != SceneNames.Field || isTransitioning || m_defeatedEncounters.Count == 0) return;
 
-        encounteredMonster = targetMonsterData; // ¸¸³­ ¸ó½ºÅÍ µ¥ÀÌÅÍ ÀúÀå
-        StartCoroutine(BattleTransitionRoutine()); // ¿¬Ãâ ¹× ¾À ÀÌµ¿ ÄÚ·çÆ¾ ½ÇÇà
+        foreach (var enemy in FindObjectsByType<EnemyController>(FindObjectsInactive.Include))
+        {
+            if (enemy.gameObject.scene != field || enemy.gameObject.activeSelf ||
+                !m_defeatedEncounters.Remove(enemy.EncounterId)) continue;
+
+            // ì†Œí™˜ ìœ„ì¹˜ì— í”Œë ˆì´ì–´ê°€ ì„œ ìˆì–´ë„ ê³§ë°”ë¡œ ì „íˆ¬ì— ë“¤ì–´ê°€ì§€ ì•Šê²Œ í•©ë‹ˆë‹¤.
+            m_battleBlockedUntil = Mathf.Max(m_battleBlockedUntil, Time.unscaledTime + battleCooldownAfterReturn);
+            enemy.gameObject.SetActive(true);
+        }
     }
 
-    // ½½·Î¿ì ¸ğ¼Ç ¿¬Ãâ ÈÄ ÀüÅõ ¾ÀÀ¸·Î ÀÌµ¿ÇÏ´Â ÄÚ·çÆ¾
+    private void OnDestroy()
+    {
+        if (Instance == this) SceneManager.sceneLoaded -= OnSceneLoaded;
+    }
+
+    public bool TryAcquireRune(RuneType rune)
+    {
+        if (rune == RuneType.None || !acquiredRunes.Add(rune)) return false;
+
+        FieldDialogueTarget.HideCollectedRuneGlow(rune);
+        return true;
+    }
+
+    public bool HasRune(RuneType rune) => acquiredRunes.Contains(rune);
+
+    public void ToggleRune(RuneType rune, PlayerDataSO member)
+    {
+        if (!HasRune(rune) || member == null || partyMembers == null ||
+            System.Array.IndexOf(partyMembers, member) < 0) return;
+
+        if (IsRuneEquippedBy(rune, member)) equippedRunes.Remove(member);
+        else equippedRunes[member] = rune;
+    }
+
+    public bool IsRuneEquippedBy(RuneType rune, PlayerDataSO member) =>
+        member != null && equippedRunes.TryGetValue(member, out RuneType equipped) && equipped == rune;
+
+    public BattleSkill GetEquippedSkill(PlayerDataSO member, int slot)
+    {
+        if (slot < 0 || slot >= BattleSkill.SlotCount) return null;
+        var slots = GetSkillSlots(member);
+        var skill = slots?[slot];
+        return skill != null && skill.IsUnlockedAtLevel(PartyLevel) ? skill : null;
+    }
+
+    public int GetEquippedSkillSlot(PlayerDataSO member, BattleSkill skill)
+    {
+        var slots = GetSkillSlots(member);
+        return slots != null && skill != null ? System.Array.IndexOf(slots, skill) : -1;
+    }
+
+    public bool TryEquipSkill(PlayerDataSO member, BattleSkill skill, int slot)
+    {
+        if (slot < 0 || slot >= BattleSkill.SlotCount || skill == null ||
+            !skill.IsUnlockedAtLevel(PartyLevel) || member == null || member.battleSkills?.Contains(skill) != true)
+            return false;
+
+        var slots = GetSkillSlots(member);
+        if (slots == null) return false;
+
+        int previousSlot = System.Array.IndexOf(slots, skill);
+        if (previousSlot >= 0) slots[previousSlot] = null;
+        slots[slot] = skill;
+        return true;
+    }
+
+    public bool TryUnequipSkill(PlayerDataSO member, BattleSkill skill)
+    {
+        int slot = GetEquippedSkillSlot(member, skill);
+        if (slot < 0) return false;
+
+        equippedSkills[member][slot] = null;
+        return true;
+    }
+
+    private BattleSkill[] GetSkillSlots(PlayerDataSO member)
+    {
+        if (member == null || partyMembers == null || System.Array.IndexOf(partyMembers, member) < 0) return null;
+        if (equippedSkills.TryGetValue(member, out var slots)) return slots;
+
+        slots = new BattleSkill[BattleSkill.SlotCount];
+        if (member.battleSkills is { Count: > 0 } && member.battleSkills[0]?.IsUnlockedAtLevel(1) == true)
+            slots[0] = member.battleSkills[0];
+
+        equippedSkills.Add(member, slots);
+        return slots;
+    }
+
+    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        // í•„ë“œë¡œ ëŒì•„ì˜¤ë©´ ì ê¹ ë™ì•ˆ ì „íˆ¬ê°€ ë‹¤ì‹œ ê±¸ë¦¬ì§€ ì•Šê²Œ í•©ë‹ˆë‹¤.
+        if (scene.name != SceneNames.Battle) m_battleBlockedUntil = Time.unscaledTime + battleCooldownAfterReturn;
+    }
+
+    // ==========================================
+    // [1] íŒŒí‹° HP
+    // ==========================================
+    private void InitPartyHP()
+    {
+        int count = partyMembers != null ? partyMembers.Length : 0;
+        m_partyHP = new int[count];
+        for (int i = 0; i < count; i++)
+        {
+            PlayerDataSO data = partyMembers[i];
+            m_partyHP[i] = data != null ? Mathf.Clamp(data.currentHealth, 0, data.maxHealth) : 0;
+        }
+    }
+
+    internal void RestAtHealingObject()
+    {
+        RestorePartyHP();
+        RespawnDefeatedFieldEnemies();
+    }
+
+    public void RestorePartyHP()
+    {
+        for (int i = 0; i < m_partyHP.Length; i++)
+            m_partyHP[i] = partyMembers[i] != null ? partyMembers[i].maxHealth : 0;
+    }
+
+    public int GetPartyHP(int partyIndex)
+    {
+        if (m_partyHP == null || partyIndex < 0 || partyIndex >= m_partyHP.Length) return 0;
+        return m_partyHP[partyIndex];
+    }
+
+    // ==========================================
+    // [2] í•„ë“œ â†’ ì „íˆ¬
+    // ==========================================
+    public bool IsEncounterDefeated(string encounterId) =>
+        !string.IsNullOrEmpty(encounterId) && m_defeatedEncounters.Contains(encounterId);
+
+    /// <summary>
+    /// ì „íˆ¬ ì „í™˜ì„ ìš”ì²­í•©ë‹ˆë‹¤. ì´ë¯¸ ì „í™˜ ì¤‘ì´ê±°ë‚˜ í•„ë“œ ë³µê·€ ì§í›„ë¼ ê±°ì ˆë˜ë©´ falseë¥¼ ë°˜í™˜í•©ë‹ˆë‹¤.
+    /// </summary>
+    /// <param name="enemy">ì „íˆ¬ë¥¼ ì‹œì‘í•œ í•„ë“œ ëª¬ìŠ¤í„°</param>
+    /// <param name="player">ì „íˆ¬ í›„ ëŒì•„ì˜¬ ìœ„ì¹˜ (nullì´ë©´ í•„ë“œ ì‹œì‘ ìœ„ì¹˜)</param>
+    /// <param name="playerFirstStrike">í•„ë“œì—ì„œ ë¨¼ì € ë² ì—ˆìœ¼ë©´ true â†’ ì•„êµ°ì´ ë¨¼ì € í–‰ë™</param>
+    public bool StartBattleTransition(EnemyController enemy, Transform player, bool playerFirstStrike) =>
+        StartBattleTransition(new[] { enemy.m_eData }, enemy.EncounterId, player, playerFirstStrike, enemy.GrantsStartingLevelUp);
+
+    public bool StartBattleTransition(EnemyDataSO targetMonsterData, string encounterId, Transform player, bool playerFirstStrike) =>
+        StartBattleTransition(new[] { targetMonsterData }, encounterId, player, playerFirstStrike);
+
+    /// <summary>ëª¬ìŠ¤í„° ì—¬ëŸ¬ ë§ˆë¦¬ì™€ì˜ ì „íˆ¬ ì „í™˜. ìŠ¹ë¦¬í•˜ë©´ encounterId í•˜ë‚˜ê°€ í•„ë“œì—ì„œ ì‚¬ë¼ì§‘ë‹ˆë‹¤.</summary>
+    public bool StartBattleTransition(IReadOnlyList<EnemyDataSO> monsters, string encounterId, Transform player,
+        bool playerFirstStrike, bool grantsStartingLevelUp = false)
+    {
+        if (isTransitioning || FieldUIManager.Instance?.IsFieldInputBlocked == true ||
+            Time.unscaledTime < m_battleBlockedUntil) return false;
+
+        m_encounteredMonsters.Clear();
+        foreach (EnemyDataSO monster in monsters)
+        {
+            if (monster != null) m_encounteredMonsters.Add(monster);
+        }
+        m_currentEncounterId = encounterId;
+        m_currentEncounterGrantsLevelUp = grantsStartingLevelUp;
+        PlayerFirstStrike = playerFirstStrike;
+
+        m_hasReturnPoint = player != null;
+        if (m_hasReturnPoint)
+        {
+            m_returnPosition = player.position;
+            m_returnRotation = player.rotation;
+        }
+
+        StartCoroutine(BattleTransitionRoutine());
+        return true;
+    }
+
+    // ìŠ¬ë¡œìš° ëª¨ì…˜ ì—°ì¶œ í›„ ì „íˆ¬ ì”¬ìœ¼ë¡œ ì´ë™í•˜ëŠ” ì½”ë£¨í‹´
     private IEnumerator BattleTransitionRoutine()
     {
         isTransitioning = true;
 
-        Time.timeScale = 0.01f; // °ÔÀÓ ¼Óµµ¸¦ ±Ø´ÜÀûÀ¸·Î ³·Ãç ½½·Î¿ì ¸ğ¼Ç ¿¬Ãâ
-        yield return new WaitForSecondsRealtime(2f); // ½ÇÁ¦ ½Ã°£ ±âÁØ 2ÃÊ ´ë±â
-        Time.timeScale = 1f; // °ÔÀÓ ¼Óµµ¸¦ ¿ø·¡´ë·Î º¹±¸
+        Time.timeScale = 0.01f; // ê²Œì„ ì†ë„ë¥¼ ê·¹ë‹¨ì ìœ¼ë¡œ ëŠ¦ì¶° ìŠ¬ë¡œìš° ëª¨ì…˜ ì—°ì¶œ
+        yield return new WaitForSecondsRealtime(2f); // í˜„ì‹¤ ì‹œê°„ ê¸°ì¤€ 2ì´ˆ ëŒ€ê¸°
+        Time.timeScale = 1f; // ê²Œì„ ì†ë„ë¥¼ ì›ë˜ëŒ€ë¡œ ë³µêµ¬
 
-        SceneManager.LoadScene("BattleScene"); // ÀüÅõ ¾ÀÀ¸·Î ÀÌµ¿
+        SceneManager.LoadScene(SceneNames.Battle); // ì „íˆ¬ ì”¬ìœ¼ë¡œ ì´ë™
 
         isTransitioning = false;
+    }
+
+    // ==========================================
+    // [3] ì „íˆ¬ â†’ í•„ë“œ
+    // ==========================================
+    /// <summary>
+    /// ìŠ¹ë¦¬: ëª¬ìŠ¤í„°ë¥¼ ì“°ëŸ¬ëœ¨ë¦° ê²ƒìœ¼ë¡œ ê¸°ë¡í•˜ê³ , ì „íˆ¬ í›„ HPë¥¼ ì €ì¥í•©ë‹ˆë‹¤.
+    /// partyHP: íŒŒí‹° ì¸ë±ìŠ¤ â†’ ì „íˆ¬ ì¢…ë£Œ ì‹œ HP
+    /// </summary>
+    public void OnBattleWon(Dictionary<int, int> partyHP)
+    {
+        if (!string.IsNullOrEmpty(m_currentEncounterId) &&
+            m_defeatedEncounters.Add(m_currentEncounterId) && m_currentEncounterGrantsLevelUp)
+        {
+            PartyLevel = Mathf.Max(PartyLevel, 2);
+        }
+
+        foreach (KeyValuePair<int, int> pair in partyHP)
+        {
+            if (pair.Key < 0 || pair.Key >= m_partyHP.Length) continue;
+            int maxHP = partyMembers[pair.Key] != null ? partyMembers[pair.Key].maxHealth : pair.Value;
+            m_partyHP[pair.Key] = Mathf.Clamp(pair.Value > 0 ? pair.Value : reviveHPAfterVictory, 0, maxHP);
+        }
+
+        m_lastBattleWon = true;
+        m_showPartyOnFieldReturn = true;
+        PlayerFirstStrike = false;
+    }
+
+    /// <summary>
+    /// íŒ¨ë°°: íŒŒí‹° HPë¥¼ ëª¨ë‘ íšŒë³µí•˜ê³  í•„ë“œ ì‹œì‘ ìœ„ì¹˜ë¡œ ëŒì•„ê°‘ë‹ˆë‹¤. ëª¬ìŠ¤í„°ëŠ” ê·¸ëŒ€ë¡œ ë‚¨ìŠµë‹ˆë‹¤.
+    /// (ë‚˜ì¤‘ì— ì²´í¬í¬ì¸íŠ¸ê°€ ìƒê¸°ë©´ ê·¸ ìœ„ì¹˜ë¡œ ëŒì•„ê°€ë„ë¡ ë°”ê¾¸ë©´ ë©ë‹ˆë‹¤.)
+    /// </summary>
+    public void OnBattleLost()
+    {
+        RestorePartyHP();
+
+        // ëŒì•„ì˜¬ ìœ„ì¹˜ëŠ” ì§€ìš°ì§€ ì•ŠìŠµë‹ˆë‹¤. "ë‹¤ì‹œ ë„ì „"ìœ¼ë¡œ ì´ê¸°ë©´ ì›ë˜ ìë¦¬ë¡œ ëŒì•„ê°€ì•¼ í•˜ê¸° ë•Œë¬¸ì…ë‹ˆë‹¤.
+        m_lastBattleWon = false;
+        m_showPartyOnFieldReturn = true;
+    }
+
+    /// <summary>
+    /// í•„ë“œ ë¡œë“œ ì‹œ PartyManagerê°€ í˜¸ì¶œí•©ë‹ˆë‹¤. ë§ˆì§€ë§‰ ì „íˆ¬ì—ì„œ ì´ê²¼ì„ ë•Œë§Œ ê·¸ ìë¦¬ë¡œ ëŒë ¤ë³´ëƒ…ë‹ˆë‹¤.
+    /// (ì¡Œìœ¼ë©´ í•„ë“œ ì‹œì‘ ìœ„ì¹˜)
+    /// </summary>
+    public bool TryConsumeReturnPoint(out Vector3 position, out Quaternion rotation)
+    {
+        position = m_returnPosition;
+        rotation = m_returnRotation;
+        if (!m_hasReturnPoint) return false;
+        m_hasReturnPoint = false;
+        return m_lastBattleWon;
+    }
+
+    public bool ConsumeBattlePartyPopup()
+    {
+        bool pending = m_showPartyOnFieldReturn;
+        m_showPartyOnFieldReturn = false;
+        return pending;
     }
 }

@@ -1,6 +1,14 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+/// <summary>
+/// í•„ë“œ ìºë¦­í„°ì˜ ëª¨ë“  CharacterController.Move í˜¸ì¶œì„ ë‹´ë‹¹í•©ë‹ˆë‹¤. (ì´ë™ì€ ì´ ìŠ¤í¬ë¦½íŠ¸ í•œ ê³³ì—ì„œë§Œ)
+/// - ì¹´ë©”ë¼ ê¸°ì¤€ ì´ë™, ê±·ê¸°/ë‹¬ë¦¬ê¸° ê°€ê°ì†, íšŒì „
+/// - ì í”„ (ì…ë ¥ ë²„í¼ + ì½”ìš”í…Œ íƒ€ì„)
+/// - ê²½ì‚¬ë©´ ë°€ì°© (ì§€ë©´ ë²•ì„ ì— ë§ì¶° ì´ë™ ë²¡í„° íˆ¬ì˜)
+/// - ì•¡ì…˜ ì´ë™: PlayerCombatControllerê°€ BeginAction/EndActionìœ¼ë¡œ ìš”ì²­ (ë°©í–¥ ë³´ì •, ì „ì§„ ìŠ¤í…)
+/// ìˆ˜ì¹˜(ì†ë„Â·ì í”„Â·ì¤‘ë ¥Â·ê°€ê°ì†)ëŠ” ìºë¦­í„°ë³„ PlayerDataSOì—ì„œ ê°€ì ¸ì˜µë‹ˆë‹¤.
+/// </summary>
 [RequireComponent(typeof(CharacterController))]
 [RequireComponent(typeof(PlayerInput))]
 [RequireComponent(typeof(PlayerAniController))]
@@ -8,202 +16,341 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(PlayerCombatController))]
 public class PlayerMoveController : MonoBehaviour
 {
+    [Header("ì§€ë©´ íŒì •")]
+    [SerializeField, Tooltip("ë°œì´ ì ê¹ ë–¨ì–´ì ¸ë„ ì ‘ì§€ë¡œ ì·¨ê¸‰í•˜ëŠ” ì‹œê°„(ì½”ìš”í…Œ íƒ€ì„). ë‚´ë¦¬ë§‰Â·í„±ì—ì„œ ì í”„ ëª¨ì…˜ì´ ê¹œë¹¡ì´ëŠ” ê²ƒì„ ë§‰ìŠµë‹ˆë‹¤.")]
+    private float groundedGraceTime = 0.12f;
+    [SerializeField, Tooltip("ì ‘ì§€ ì¤‘ ì•„ë˜ë¡œ ëˆŒëŸ¬ ì£¼ëŠ” ì†ë„")]
+    private float groundStickSpeed = -2f;
+
+    [Header("ì í”„")]
+    [SerializeField, Tooltip("ì°©ì§€ ì§ì „ì— ë¯¸ë¦¬ ëˆ„ë¥¸ ì í”„ë¥¼ ì¸ì •í•˜ëŠ” ì‹œê°„(ì…ë ¥ ë²„í¼)")]
+    private float jumpBufferTime = 0.15f;
+    [SerializeField, Tooltip("ë–¨ì–´ì§ˆ ë•Œ ì¤‘ë ¥ ë°°ìˆ˜. 1ë³´ë‹¤ í¬ë©´ ì˜¬ë¼ê°ˆ ë•Œë³´ë‹¤ ë¹¨ë¦¬ ë–¨ì–´ì ¸ 'ë‘¥ì‹¤ ëœ¨ëŠ”' ëŠë‚Œì´ ì¤„ì–´ë“­ë‹ˆë‹¤. ì í”„ ë†’ì´ëŠ” ê·¸ëŒ€ë¡œì…ë‹ˆë‹¤. (1 = ì˜¬ë¼ê°ˆ ë•Œì™€ ê°™ì€ ì¤‘ë ¥)")]
+    private float fallGravityMultiplier = 1.8f;
+    [SerializeField, Tooltip("ìµœëŒ€ ë‚™í•˜ ì†ë„(m/s). ë†’ì€ ê³³ì—ì„œ ë–¨ì–´ì§ˆ ë•Œ ì†ë„ê°€ ëì—†ì´ ì»¤ì§€ì§€ ì•Šê²Œ í•©ë‹ˆë‹¤.")]
+    private float maxFallSpeed = 30f;
+
+    [Header("ì•¡ì…˜ ì¤‘ ì´ë™")]
+    [SerializeField, Tooltip("ì•¡ì…˜ì´ ì‹œì‘ë  ë•Œ ê¸°ì¡´ ì´ë™ ê´€ì„±ì´ ì¤„ì–´ë“œëŠ” ì •ë„. í´ìˆ˜ë¡ ë¹¨ë¦¬ ë©ˆì¶¥ë‹ˆë‹¤.")]
+    private float actionBrakeSharpness = 12f;
+    [SerializeField, Tooltip("ì•¡ì…˜ ë°©í–¥ìœ¼ë¡œ ëª¸ì„ ëŒë¦¬ëŠ” ì†ë„. í´ìˆ˜ë¡ ì¦‰ì‹œ ëŒì•„ì„­ë‹ˆë‹¤.")]
+    private float actionTurnSharpness = 30f;
+
     private PlayerDataSO m_pData;
-    private CharacterController m_characterController;
-    private PlayerAniController m_aniController;
-    private PlayerInputController m_inputController;
+    private CharacterController m_cc;
+    private PlayerAniController m_ani;
+    private PlayerInputController m_input;
+    private Transform m_cam;
 
-    private Vector3 verticalVelocity;
-    private bool isGrounded;
+    // ì´ë™ ìƒíƒœ
+    private float m_verticalSpeed;
+    private float m_currentSpeed;
+    private Vector3 m_moveDirection;
 
-    // ¿ÜºÎ ½ºÅ©¸³Æ®(¿¹: PlayerCombatController)¿¡¼­ °øÁß »óÅÂÀÎÁö ÆÄ¾ÇÇÒ ¼ö ÀÖµµ·Ï ÇÁ·ÎÆÛÆ¼ °³¹æ
-    // ÀüÅõ ½ºÅ©¸³Æ®¿¡¼­ ½ºÅ³ »ç¿ë Àü `if (!moveController.IsGrounded) return;` Ã³¸®¸¦ À§ÇØ »ç¿ëµË´Ï´Ù.
-    public bool IsGrounded => isGrounded;
+    // ì ‘ì§€ ìƒíƒœ
+    private bool m_isGrounded;      // ì½”ìš”í…Œ íƒ€ì„ ì ìš© (ê²Œì„ íŒì •ìš©)
+    private bool m_isGroundedRaw;   // CharacterController ì›ë³¸ ê°’ (ë¬¼ë¦¬ìš©)
+    private float m_lastGroundedTime = float.NegativeInfinity;
+    private bool m_hasJumped;
+    private Vector3 m_groundNormal = Vector3.up;
+    private int m_groundNormalFrame = -1;
+    private float m_minGroundNormalY;
 
-    private Transform mainCameraTransform;
-    private float currentSpeed = 0f;
-    private Vector3 lastMoveDirection = Vector3.zero;
+    // ì•¡ì…˜ ìƒíƒœ
+    private bool m_actionActive;
+    private Vector3 m_actionFacing;
+    private float m_lungeDistance;
+    private float m_lungeDuration;
+    private float m_lungeDelay;
+    private float m_actionElapsed;
+
+    private bool m_battleRequested;
+
+    /// <summary>ì½”ìš”í…Œ íƒ€ì„ì´ ì ìš©ëœ ì ‘ì§€ ìƒíƒœ. ì í”„Â·ê³µê²© ê°€ëŠ¥ ì—¬ë¶€ íŒë‹¨ì— ì‚¬ìš©í•©ë‹ˆë‹¤.</summary>
+    public bool IsGrounded => m_isGrounded;
+    public bool IsActionLocked => m_actionActive;
+    public float CurrentHorizontalSpeed => m_currentSpeed;
+    public float JumpBufferTime => jumpBufferTime;
 
     private void Awake()
     {
-        m_characterController = GetComponent<CharacterController>();
-        m_aniController = GetComponent<PlayerAniController>();
-        m_inputController = GetComponent<PlayerInputController>();
-
-        if (Camera.main != null)
-        {
-            mainCameraTransform = Camera.main.transform;
-        }
-        else
-        {
-            Debug.LogError("MainCamera ÅÂ±×°¡ ¼³Á¤µÈ Ä«¸Ş¶ó¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù.");
-        }
+        m_cc = GetComponent<CharacterController>();
+        m_ani = GetComponent<PlayerAniController>();
+        m_input = GetComponent<PlayerInputController>();
+        m_moveDirection = transform.forward;
+        m_minGroundNormalY = Mathf.Cos(m_cc.slopeLimit * Mathf.Deg2Rad);
+        CacheCamera();
     }
 
+    private void CacheCamera()
+    {
+        if (Camera.main != null) m_cam = Camera.main.transform;
+    }
+
+    /// <summary>PartyManagerê°€ ìºë¦­í„°ë¥¼ ë°”ê¿€ ë•Œ í˜¸ì¶œí•©ë‹ˆë‹¤.</summary>
     public void Setup(PlayerDataSO data)
     {
         m_pData = data;
-
         if (m_pData == null)
         {
-            Debug.LogError("PlayerMoveController¿¡ ¿Ã¹Ù¸¥ µ¥ÀÌÅÍ°¡ ÁÖÀÔµÇÁö ¾Ê¾Ò½À´Ï´Ù.");
+            Debug.LogError("[PlayerMoveController] ì˜¬ë°”ë¥¸ PlayerDataSOê°€ ì „ë‹¬ë˜ì§€ ì•Šì•˜ìŠµë‹ˆë‹¤.", this);
             return;
         }
 
-        if (m_characterController != null)
-        {
-            // ÄÄÆ÷³ÍÆ®°¡ È°¼ºÈ­µÈ Á÷ÈÄ, ¹Ù´ÚÀ» ÇâÇØ ¾ÆÁÖ ¹Ì¼¼ÇÑ Èû(Vector3.down * 0.1f)À¸·Î °­Á¦ ÀÌµ¿À» 1È¸ ½ÇÇàÇÕ´Ï´Ù.
-            // ÀÌ Ã³¸®¸¦ ÅëÇØ CharacterControllerÀÇ ³»ºÎ ¹°¸® ¿¬»êÀÌ Áï½Ã °»½ÅµË´Ï´Ù.
-            m_characterController.Move(Vector3.down * 0.1f);
+        EndAction();
 
-            // Move() ½ÇÇà Á÷ÈÄ ¹Ù´Ú ÆÇÁ¤ÀÌ Á¦´ë·Î µÇ¾ú´ÂÁö È®ÀÎÇÏ¿© isGrounded º¯¼ö¸¦ Áï½Ã ÃÖ½ÅÈ­ÇÕ´Ï´Ù.
-            // ÀÌ·¸°Ô ÇÏ¸é Update()ÀÇ Ã¹ ÇÁ·¹ÀÓÀÌ ½ÃÀÛµÉ ¶§ ÀÌ¹Ì ¹Ù´Ú¿¡ ¼­ ÀÖ´Â °ÍÀ¸·Î ¿Ïº®È÷ ÀÎ½ÄÇÏ°Ô µË´Ï´Ù.
-            isGrounded = m_characterController.isGrounded;
+        // ë°”ë‹¥ì— í•œ ë²ˆ ë¶™ì—¬ì„œ ì²« í”„ë ˆì„ë¶€í„° ì ‘ì§€ ìƒíƒœë¥¼ ì •í™•íˆ ì•Œ ìˆ˜ ìˆê²Œ í•©ë‹ˆë‹¤.
+        m_cc.Move(Vector3.down * 0.1f);
+        m_isGrounded = m_cc.isGrounded;
+        if (m_isGrounded) m_lastGroundedTime = Time.time;
 
-            // ¾Ö´Ï¸ŞÀÌÅÍ¿¡µµ °ğ¹Ù·Î ¹Ù´Ú »óÅÂ¸¦ Àü´ŞÇÏ¿© ¾û¶×ÇÑ Á¡ÇÁ ¸ğ¼ÇÀÌ ¿¹¾àµÇ´Â °ÍÀ» Â÷´ÜÇÕ´Ï´Ù.
-            if (m_aniController != null)
-            {
-                m_aniController.UpdateMovementAnimation(0f, isGrounded);
-            }
-        }
+        // êµì²´ ì§í›„ ìƒˆ ìºë¦­í„° ëª¨ì…˜ì´ ëŒ€ê¸° â†’ ë‹¬ë¦¬ê¸°ë¡œ íŠ€ì§€ ì•Šë„ë¡ í˜„ì¬ ì†ë„ë¥¼ ë°”ë¡œ ë°˜ì˜í•©ë‹ˆë‹¤.
+        m_ani.SnapMovementAnimation(m_currentSpeed, m_isGrounded);
     }
 
+    // ==========================================
+    // [1] ë©”ì¸ ë£¨í”„
+    // ==========================================
     private void Update()
     {
         if (m_pData == null) return;
+        float dt = Time.deltaTime;
 
-        // 1. »óÅÂ °»½Å: Update ÃÖ»ó´Ü¿¡¼­ ¹Ù´Ú ÂøÁö ¿©ºÎ¸¦ ¸ÕÀú °»½ÅÇÏ¿© ÆÇÁ¤ÀÇ Á¤È®µµ¸¦ ³ôÀÔ´Ï´Ù.
-        isGrounded = m_characterController.isGrounded;
+        UpdateGroundState();
+        TryJump();
 
-        // 2. Á¡ÇÁ ÀÔ·Â Ã³¸®
-        if (m_inputController != null && m_inputController.JumpTriggered)
+        Vector3 horizontal = m_actionActive ? CalculateActionMovement(dt) : CalculateMovement(dt);
+
+        // ê²½ì‚¬ë©´ì—ì„œëŠ” ì§€ë©´ì— ë§ì¶° ì´ë™ ë²¡í„°ë¥¼ ê¸°ìš¸ì—¬, ë‚´ë¦¬ë§‰ì—ì„œ ë°œì´ ë– ì„œ "í†µí†µ íŠ€ëŠ”" í˜„ìƒì„ ë§‰ìŠµë‹ˆë‹¤.
+        if (m_isGrounded && m_verticalSpeed <= 0f) horizontal = AlignToGround(horizontal);
+
+        ApplyGravity(dt);
+
+        Vector3 before = transform.position;
+        CollisionFlags flags = m_cc.Move((horizontal + Vector3.up * m_verticalSpeed) * dt);
+
+        Vector3 velocity = m_cc.velocity;
+        velocity.y = 0f;
+        m_ani.UpdateMovementAnimation(velocity.magnitude, m_isGrounded);
+
+        DiagnoseStuck(before, horizontal, flags, dt);
+    }
+
+    // ==========================================
+    // [ì„ì‹œ ì§„ë‹¨] ì´ë™ í‚¤ë¥¼ ëˆ„ë¥´ê³  ìˆëŠ”ë° ì œìë¦¬ë©´ ì›ì¸ì„ ì½˜ì†”ì— ë‚¨ê¹ë‹ˆë‹¤. (ì›ì¸ì„ ì°¾ìœ¼ë©´ ì§€ì›€)
+    // ==========================================
+    private float m_stuckTime;
+    private float m_nextStuckLog;
+
+    private void DiagnoseStuck(Vector3 before, Vector3 horizontal, CollisionFlags flags, float dt)
+    {
+        Vector3 moved = transform.position - before;
+        moved.y = 0f;
+        bool pressing = m_input.HasMoveInput;
+        bool stuck = pressing && moved.magnitude < 0.2f * dt; // 0.2m/së³´ë‹¤ ëŠë¦¬ë©´ ë§‰íŒ ê²ƒìœ¼ë¡œ ë´„
+        m_stuckTime = stuck ? m_stuckTime + dt : 0f;
+
+        if (m_stuckTime < 0.5f || Time.time < m_nextStuckLog) return;
+        m_nextStuckLog = Time.time + 1f;
+
+        Vector3 bottom = transform.position + m_cc.center - Vector3.up * (m_cc.height * 0.5f);
+        // ìºë¦­í„° ìì‹ (ëª¨ë¸ì˜ ì½œë¼ì´ë” í¬í•¨)ì€ ë¹¼ê³  ê°€ì¥ ê°€ê¹Œìš´ ë°”ë‹¥
+        bool groundHit = false;
+        RaycastHit hit = default;
+        foreach (RaycastHit h in Physics.RaycastAll(bottom + Vector3.up * 0.5f, Vector3.down, 5f, ~0, QueryTriggerInteraction.Ignore))
         {
-            bool isCombatAction = m_aniController != null && m_aniController.IsPlayingCombatAction();
+            if (h.collider.transform.IsChildOf(transform)) continue;
+            if (!groundHit || h.distance < hit.distance) { hit = h; groundHit = true; }
+        }
+        Debug.LogWarning(
+            "[ì´ë™ ì§„ë‹¨] í‚¤ë¥¼ ëˆ„ë¥´ëŠ”ë° ì œìë¦¬\n" +
+            $"  ì…ë ¥ {m_input.MoveInput} / ì ‘ì§€ {m_isGrounded} (ì›ë³¸ {m_isGroundedRaw}) / ì•¡ì…˜ ì¤‘ {m_actionActive} / í˜„ì¬ ì†ë„ {m_currentSpeed:F2}\n" +
+            $"  ìš”ì²­ ì´ë™ {horizontal.magnitude:F2}m/s / ì‹¤ì œ ì´ë™ {moved.magnitude / dt:F2}m/s / ë¶€ë”ªí˜ {flags}\n" +
+            $"  ìœ„ì¹˜ {transform.position} / ìº¡ìŠ ë°”ë‹¥ y {bottom.y:F3} / ë°”ë¡œ ì•„ë˜ ë°”ë‹¥ " +
+            (groundHit ? $"{hit.collider.name} y {hit.point.y:F3} (ìº¡ìŠì´ {hit.point.y - bottom.y:F3}m íŒŒë¬»í˜)" : "ì—†ìŒ"),
+            this);
+    }
 
-            // ¹Ù´Ú¿¡ ¼­ ÀÖ°í ÀüÅõ ¾×¼Ç ÁßÀÌ ¾Æ´Ò ¶§¸¸ Á¡ÇÁ Çã¿ë
-            if (isGrounded && !isCombatAction)
+    private void UpdateGroundState()
+    {
+        m_isGroundedRaw = m_cc.isGrounded; // ì§ì „ Move()ì˜ ê²°ê³¼
+
+        if (m_isGroundedRaw)
+        {
+            m_lastGroundedTime = Time.time;
+            if (m_verticalSpeed <= 0f) m_hasJumped = false; // ì‹¤ì œë¡œ ì°©ì§€í•¨
+        }
+
+        // ì í”„ë¡œ ëœ¬ ê²½ìš°ì—ëŠ” ì½”ìš”í…Œ íƒ€ì„ì„ ì ìš©í•˜ì§€ ì•ŠìŠµë‹ˆë‹¤. (ê³µì¤‘ ì¬ì í”„ ë°©ì§€)
+        m_isGrounded = m_isGroundedRaw || (!m_hasJumped && Time.time - m_lastGroundedTime <= groundedGraceTime);
+    }
+
+    private void TryJump()
+    {
+        if (m_actionActive || !m_isGrounded) return;
+        if (!m_input.TryConsumeJump(jumpBufferTime)) return;
+
+        m_verticalSpeed = Mathf.Sqrt(m_pData.jumpHeight * -2f * m_pData.gravity);
+        m_hasJumped = true;
+        m_isGrounded = false;
+    }
+
+    // ==========================================
+    // [2] ì¼ë°˜ ì´ë™
+    // ==========================================
+    private Vector3 CalculateMovement(float dt)
+    {
+        // ê³µì¤‘ì—ì„œëŠ” ì…ë ¥ì„ ë°›ì§€ ì•Šê³  ë„ì•½ ì§ì „ì˜ ê´€ì„±ì„ ê·¸ëŒ€ë¡œ ìœ ì§€í•©ë‹ˆë‹¤.
+        if (m_isGrounded)
+        {
+            Vector2 input = m_input.MoveInput;
+            float targetSpeed = 0f;
+
+            if (input.sqrMagnitude > 0.01f)
             {
-                verticalVelocity.y = Mathf.Sqrt(m_pData.jumpHeight * -2f * m_pData.gravity);
+                targetSpeed = m_input.IsRunning ? m_pData.runSpeed : m_pData.walkSpeed;
+                targetSpeed *= Mathf.Clamp01(input.magnitude); // ê²Œì„íŒ¨ë“œ ìŠ¤í‹±ì„ ì‚´ì§ ê¸°ìš¸ì´ë©´ ì²œì²œíˆ
+                m_moveDirection = GetCameraRelativeDirection(input);
             }
-            m_inputController.JumpTriggered = false;
+
+            float sharpness = targetSpeed > m_currentSpeed ? m_pData.acceleration : m_pData.deceleration;
+            m_currentSpeed = Mathf.Lerp(m_currentSpeed, targetSpeed, Damp(sharpness, dt));
+
+            if (m_currentSpeed > 0.01f) RotateTowards(m_moveDirection, m_pData.rotationSpeed, dt);
         }
 
-        bool isAction = m_aniController != null && m_aniController.IsPlayingCombatAction();
-        Vector3 horizontalMove = Vector3.zero;
+        return m_moveDirection * m_currentSpeed;
+    }
 
-        // 3. ÀÌµ¿ ¹× È¸Àü Ã³¸®
-        if (!isAction)
-        {
-            horizontalMove = CalculateMovement();
+    /// <summary>í˜„ì¬ ì´ë™ ì…ë ¥ì„ ì¹´ë©”ë¼ ê¸°ì¤€ ì›”ë“œ ë°©í–¥ìœ¼ë¡œ ë°”ê¿‰ë‹ˆë‹¤. ì…ë ¥ì´ ì—†ìœ¼ë©´ Vector3.zero.</summary>
+    public Vector3 GetDesiredMoveDirection()
+    {
+        Vector2 input = m_input != null ? m_input.MoveInput : Vector2.zero;
+        return input.sqrMagnitude > 0.01f ? GetCameraRelativeDirection(input) : Vector3.zero;
+    }
 
-            // [¼öÁ¤ ÇÙ½É] ¹Ù´Ú¿¡ ÀÖÀ» ¶§(Á¡ÇÁ »óÅÂ°¡ ¾Æ´Ò ¶§)¸¸ Ä³¸¯ÅÍ È¸ÀüÀ» Çã¿ëÇÕ´Ï´Ù. (È¸Àü ¶ô)
-            if (isGrounded)
-            {
-                RotateCharacter(horizontalMove);
-            }
-        }
-        else
-        {
-            // ¾×¼Ç Áß °¨¼Ó Ã³¸®
-            currentSpeed = Mathf.Lerp(currentSpeed, 0f, Time.deltaTime * m_pData.acceleration);
-            horizontalMove = lastMoveDirection * currentSpeed;
-        }
+    private Vector3 GetCameraRelativeDirection(Vector2 input)
+    {
+        if (m_cam == null) CacheCamera();
+        if (m_cam == null) return new Vector3(input.x, 0f, input.y).normalized;
 
-        // 4. Áß·Â ¿¬»ê Àû¿ë
-        CalculateGravity();
+        Vector3 forward = m_cam.forward;
+        forward.y = 0f;
+        if (forward.sqrMagnitude < 0.0001f) forward = m_cam.up; // ì¹´ë©”ë¼ê°€ ìˆ˜ì§ìœ¼ë¡œ ë‚´ë ¤ë‹¤ë³¼ ë•Œ
+        forward.y = 0f;
+        forward.Normalize();
 
-        // 5. ÃÖÁ¾ ÀÌµ¿ º¤ÅÍ °è»ê ¹× ½ÇÇà
-        Vector3 finalMovement = horizontalMove + verticalVelocity;
-        m_characterController.Move(finalMovement * Time.deltaTime);
+        Vector3 right = m_cam.right;
+        right.y = 0f;
+        right.Normalize();
 
-        // 6. ¾Ö´Ï¸ŞÀÌ¼Ç °»½Å
-        if (m_aniController != null)
-        {
-            Vector3 horizontalVelocity = new Vector3(m_characterController.velocity.x, 0f, m_characterController.velocity.z);
-            m_aniController.UpdateMovementAnimation(horizontalVelocity.magnitude, isGrounded);
-        }
+        return (right * input.x + forward * input.y).normalized;
+    }
+
+    // ==========================================
+    // [3] ì•¡ì…˜ ì´ë™ (PlayerCombatControllerê°€ ìš”ì²­)
+    // ==========================================
+    /// <summary>
+    /// ì•¡ì…˜ ì‹œì‘: ì¼ë°˜ ì´ë™ì„ ì ê·¸ê³  facing ë°©í–¥ìœ¼ë¡œ ëª¸ì„ ëŒë¦¬ë©°, delayì´ˆ í›„ durationì´ˆ ë™ì•ˆ distanceë§Œí¼ ì „ì§„í•©ë‹ˆë‹¤.
+    /// ê¸°ì¡´ ì´ë™ ê´€ì„±ë„ facing ë°©í–¥ìœ¼ë¡œ ëŒë ¤, ë‹¬ë¦¬ë˜ ê¸°ì„¸ê°€ ê³µê²©ìœ¼ë¡œ ìì—°ìŠ¤ëŸ½ê²Œ ì´ì–´ì§‘ë‹ˆë‹¤.
+    /// </summary>
+    public void BeginAction(Vector3 facing, float lungeDistance = 0f, float lungeDuration = 0f, float lungeDelay = 0f)
+    {
+        facing.y = 0f;
+        m_actionFacing = facing.sqrMagnitude > 0.0001f ? facing.normalized : transform.forward;
+        m_moveDirection = m_actionFacing;
+
+        m_lungeDistance = Mathf.Max(0f, lungeDistance);
+        m_lungeDuration = Mathf.Max(0.0001f, lungeDuration);
+        m_lungeDelay = Mathf.Max(0f, lungeDelay);
+        m_actionElapsed = 0f;
+        m_actionActive = true;
+    }
+
+    public void EndAction()
+    {
+        m_actionActive = false;
+        m_lungeDistance = 0f;
+    }
+
+    private Vector3 CalculateActionMovement(float dt)
+    {
+        m_actionElapsed += dt;
+
+        m_currentSpeed = Mathf.Lerp(m_currentSpeed, 0f, Damp(actionBrakeSharpness, dt));
+        RotateTowards(m_actionFacing, actionTurnSharpness, dt);
+
+        // ì „ì§„ ìŠ¤í…: ì²˜ìŒì— ë¹ ë¥´ê³  ëì—ì„œ ë©ˆì¶”ëŠ” ease-out ê³¡ì„  (ì´ë™ê±°ë¦¬ = distance)
+        float lungeSpeed = 0f;
+        float t = (m_actionElapsed - m_lungeDelay) / m_lungeDuration;
+        if (m_lungeDistance > 0f && t >= 0f && t < 1f)
+            lungeSpeed = 2f * m_lungeDistance / m_lungeDuration * (1f - t);
+
+        return m_moveDirection * m_currentSpeed + m_actionFacing * lungeSpeed;
+    }
+
+    // ==========================================
+    // [4] ê³µìš© ê³„ì‚°
+    // ==========================================
+    private void RotateTowards(Vector3 direction, float sharpness, float dt)
+    {
+        direction.y = 0f;
+        if (direction.sqrMagnitude < 0.0001f) return;
+        Quaternion target = Quaternion.LookRotation(direction);
+        transform.rotation = Quaternion.Slerp(transform.rotation, target, Damp(sharpness, dt));
+    }
+
+    private void ApplyGravity(float dt)
+    {
+        // ì‹¤ì œë¡œ ë°”ë‹¥ì— ë‹¿ì•„ ìˆì„ ë•Œë§Œ ëˆŒëŸ¬ ì¤ë‹ˆë‹¤. (ì½”ìš”í…Œ íƒ€ì„ ì¤‘ì—ë„ ì ìš©í•˜ë©´ ì ˆë²½ ëì—ì„œ ì ê¹ ë–  ìˆê²Œ ë¨)
+        if (m_isGroundedRaw && m_verticalSpeed < 0f) m_verticalSpeed = groundStickSpeed;
+
+        // ì •ì ì„ ì§€ë‚˜ ë–¨ì–´ì§€ê¸° ì‹œì‘í•˜ë©´ ì¤‘ë ¥ì„ í‚¤ì›ë‹ˆë‹¤. (ì˜¬ë¼ê°ˆ ë•ŒëŠ” ê¸°ë³¸ ì¤‘ë ¥ì´ë¼ ì í”„ ë†’ì´ ê³µì‹ì´ ê·¸ëŒ€ë¡œ ë§ìŒ)
+        float gravity = m_pData.gravity;
+        if (m_verticalSpeed < 0f && !m_isGroundedRaw) gravity *= fallGravityMultiplier;
+
+        m_verticalSpeed = Mathf.Max(m_verticalSpeed + gravity * dt, -maxFallSpeed);
+    }
+
+    private Vector3 AlignToGround(Vector3 horizontal)
+    {
+        // ìµœê·¼ 2í”„ë ˆì„ ì•ˆì— ë°›ì€ ì§€ë©´ ë²•ì„ ë§Œ ì‚¬ìš©í•©ë‹ˆë‹¤.
+        if (m_groundNormalFrame < Time.frameCount - 2) return horizontal;
+
+        float magnitude = horizontal.magnitude;
+        if (magnitude < 0.0001f) return horizontal;
+
+        Vector3 projected = Vector3.ProjectOnPlane(horizontal, m_groundNormal);
+        return projected.sqrMagnitude > 0.000001f ? projected.normalized * magnitude : horizontal;
     }
 
     /// <summary>
-    /// ÇÃ·¹ÀÌ¾îÀÇ Å°º¸µå ÀÔ·ÂÀ» ¹ÙÅÁÀ¸·Î Ä«¸Ş¶ó ½ÃÁ¡À» ±âÁØ »ï¾Æ ÀÌµ¿ ¹æÇâ°ú ¼Óµµ¸¦ °è»êÇÕ´Ï´Ù.
+    /// í”„ë ˆì„ë ˆì´íŠ¸ì™€ ë¬´ê´€í•œ ë³´ê°„ ê³„ìˆ˜. Lerp(a, b, Damp(k, dt))ëŠ” 30fpsë“  144fpsë“  ê°™ì€ ì†ë„ë¡œ ìˆ˜ë ´í•©ë‹ˆë‹¤.
+    /// (Lerp(a, b, k * dt)ë¡œ ì“°ë©´ í”„ë ˆì„ë ˆì´íŠ¸ì— ë”°ë¼ ì²´ê° ì†ë„ê°€ ë‹¬ë¼ì§)
     /// </summary>
-    private Vector3 CalculateMovement()
-    {
-        float targetSpeed = 0f;
+    private static float Damp(float sharpness, float dt) => 1f - Mathf.Exp(-sharpness * dt);
 
-        // [¼öÁ¤µÈ ºÎºĞ] 
-        // isGrounded°¡ true(¹Ù´Ú¿¡ ÀÖÀ½)ÀÏ ¶§¸¸ ÀÔ·ÂÀ» ¹Ş¾Æ¿À°í, °øÁßÀÌ¸é °­Á¦·Î Vector2.zero(ÀÔ·Â ¾øÀ½)·Î Ã³¸®ÇÕ´Ï´Ù.
-        // ÀÌ·Î ÀÎÇØ °øÁß¿¡¼­´Â ¾î¶°ÇÑ ÀÌµ¿ ¸í·ÉÀÌ³ª È¸Àü ¸í·Éµµ »õ·Î »ı¼ºµÇÁö ¾Ê½À´Ï´Ù.
-        Vector2 currentMoveInput = (m_inputController != null && isGrounded)
-                                   ? m_inputController.MoveInput
-                                   : Vector2.zero;
-
-        if (currentMoveInput.sqrMagnitude > 0.01f)
-        {
-            // (ÀÌÇÏ ±âÁ¸ ÄÚµå¿Í µ¿ÀÏÇÏ°Ô µ¿ÀÛ)
-            bool currentIsRunning = m_inputController != null && m_inputController.IsRunning;
-            targetSpeed = currentIsRunning ? m_pData.runSpeed : m_pData.walkSpeed;
-
-            Vector3 cameraForward = mainCameraTransform.forward;
-            Vector3 cameraRight = mainCameraTransform.right;
-
-            cameraForward.y = 0f;
-            cameraRight.y = 0f;
-            cameraForward.Normalize();
-            cameraRight.Normalize();
-
-            lastMoveDirection = cameraRight * currentMoveInput.x + cameraForward * currentMoveInput.y;
-            lastMoveDirection.Normalize();
-        }
-
-        if (isGrounded)
-        {
-            float currentRate = (targetSpeed > currentSpeed) ? m_pData.acceleration : m_pData.deceleration;
-            currentSpeed = Mathf.Lerp(currentSpeed, targetSpeed, Time.deltaTime * currentRate);
-        }
-
-        return lastMoveDirection * currentSpeed;
-    }
-
-    private void CalculateGravity()
-    {
-        // isGrounded °»½ÅÀº Update ÃÖ»ó´ÜÀ¸·Î ¿Å°åÀ¸¹Ç·Î ÀÌ°÷¿¡¼­´Â Áß·Â °¡¼Óµµ¸¸ °è»êÇÕ´Ï´Ù.
-        if (isGrounded && verticalVelocity.y < 0)
-        {
-            verticalVelocity.y = -2f;
-        }
-
-        verticalVelocity.y += m_pData.gravity * Time.deltaTime;
-    }
-
-    private void RotateCharacter(Vector3 moveDirection)
-    {
-        if (moveDirection.sqrMagnitude > 0.01f)
-        {
-            moveDirection.y = 0f;
-            Quaternion targetRotation = Quaternion.LookRotation(moveDirection);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, m_pData.rotationSpeed * Time.deltaTime);
-        }
-    }
-
-    // ÇÃ·¹ÀÌ¾îÀÇ CharacterController°¡ ´Ù¸¥ Äİ¶óÀÌ´õ(¸ó½ºÅÍ µî)¿Í ºÎµúÇûÀ» ¶§ È£ÃâµË´Ï´Ù.
+    // ==========================================
+    // [5] ì¶©ëŒ
+    // ==========================================
     private void OnControllerColliderHit(ControllerColliderHit hit)
     {
-        // ºÎµúÈù ´ë»óÀÌ "Enemy" ÅÂ±×¸¦ °¡Áö°í ÀÖ´ÂÁö È®ÀÎÇÕ´Ï´Ù. 
-        // (¸ó½ºÅÍ ÇÁ¸®ÆÕÀÇ ÅÂ±×¸¦ "Enemy"·Î ¼³Á¤ÇØ¾ß ÇÕ´Ï´Ù.)
-        if (hit.gameObject.CompareTag("Enemy"))
+        // ê±¸ì„ ìˆ˜ ìˆëŠ” ê²½ì‚¬ì˜ ë°”ë‹¥ì´ë©´ ë²•ì„ ì„ ê¸°ë¡í•©ë‹ˆë‹¤. (ê²½ì‚¬ë©´ ë°€ì°©ìš©)
+        if (hit.normal.y >= m_minGroundNormalY)
         {
-            // ºÎµúÈù ¸ó½ºÅÍ ¿ÀºêÁ§Æ®¿¡¼­ EnemyController ½ºÅ©¸³Æ®¸¦ °¡Á®¿Í µ¥ÀÌÅÍ¸¦ »©³À´Ï´Ù.
-            EnemyController enemy = hit.gameObject.GetComponent<EnemyController>();
-
-            if (enemy != null && enemy.m_eData != null)
-            {
-                if (GameManager.Instance != null)
-                {
-                    // ÇÃ·¹ÀÌ¾î ÂÊ¿¡¼­ ÁÖµµÀûÀ¸·Î °ÔÀÓ ¸Å´ÏÀú¿¡ ÀüÅõ ¾À ÁøÀÔÀ» ¿äÃ»ÇÕ´Ï´Ù.
-                    GameManager.Instance.StartBattleTransition(enemy.m_eData);
-                }
-            }
+            m_groundNormal = hit.normal;
+            m_groundNormalFrame = Time.frameCount;
         }
+
+        // Enemyì™€ ë¶€ë”ªíˆë©´ ì „íˆ¬ ì‹œì‘ (í•œ ë²ˆë§Œ ìš”ì²­)
+        if (m_battleRequested || !hit.collider.CompareTag("Enemy")) return;
+        if (GameManager.Instance == null) return;
+
+        if (!hit.collider.TryGetComponent(out EnemyController enemy))
+            enemy = hit.collider.GetComponentInParent<EnemyController>();
+
+        // ëª¸ìœ¼ë¡œ ë¶€ë”ªíŒ ê²½ìš°ëŠ” ì¼ë°˜ ì „íˆ¬ (ì„ ì œê³µê²© ì•„ë‹˜). ì´ ìë¦¬ë¡œ ëŒì•„ì˜¤ê³ , ì´ê¸°ë©´ ì´ ëª¬ìŠ¤í„°ëŠ” ì‚¬ë¼ì§‘ë‹ˆë‹¤.
+        if (enemy != null && enemy.m_eData != null)
+            m_battleRequested = GameManager.Instance.StartBattleTransition(enemy, transform, false);
     }
 }

@@ -1,0 +1,535 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using DG.Tweening;
+using Unity.Cinemachine;
+using UnityEngine;
+using UnityEngine.Playables;
+using UnityEngine.Timeline;
+
+/// <summary>
+/// 전투에서 적 한 마리의 턴을 처리합니다. (적 스테이션에 UnitController와 함께 붙어 있음)
+///
+/// 적 턴 흐름 (공격 패턴이 있는 몬스터):
+///  1. 대상 선택(살아 있는 아군 중 무작위) → 패턴 선택(HP 조건 + 가중치, 같은 패턴 연속 방지)
+///  2. 안내 문구 → 준비 시간(방어 버튼 표시) → 달려들기 → 숨 고르기
+///     카메라는 이 동안 내내 대상 캐릭터 등 뒤에서 몬스터를 봄 (적 / 플레이어 / 카메라, Defend 샷)
+///  3. 패턴 타임라인 재생. Enemy Hit 마커 0.35초 전 예고 섬광, 마커 순간 패링/회피 판정
+///  4. 모든 타를 패링하면 그 자리에서 즉시 반격(공간 뒤틀림 + 히트스톱) → 제자리 복귀
+/// 마커에 "아군 전체"가 켜진 타는 살아 있는 아군 모두를 때리고, 방어 입력 한 번이 모두에게 적용됩니다.
+/// 이런 패턴은 대상이 쓰러져도 다른 아군이 살아 있으면 대상을 바꿔 계속합니다.
+/// 패턴이 없는 몬스터는 기본 공격(AttackRoutine)으로 공격합니다.
+/// </summary>
+[RequireComponent(typeof(UnitController))]
+public class EnemyBattleController : MonoBehaviour
+{
+    private UnitController m_unitEnemy;
+    private Animator m_ani;
+    private EnemyAttackPattern m_lastPattern;
+    private Coroutine m_hideNotice;
+
+    public enum QTEResult { None, Dodged, Parried }
+
+    [Header("공격 패턴 연출")]
+    [SerializeField, Tooltip("타격 몇 초 전에 예고 섬광을 보여줄지 (타임라인 시간 기준)")]
+    private float telegraphLead = 0.35f;
+    [SerializeField] private Color telegraphColor = new Color(1f, 0.35f, 0.25f);
+    [SerializeField, Tooltip("대상에게 달려들고 돌아오는 데 걸리는 시간(초)")]
+    private float approachDuration = 0.6f;
+    [SerializeField, Tooltip("달려들 때 재생할 몬스터 애니메이터 상태 이름 (없으면 생략)")]
+    private string approachRunState = "Z_Run_InPlace";
+    [SerializeField, Tooltip("도착 후 돌아갈 대기 상태 이름")]
+    private string idleState = "Vampire@Idle";
+    [SerializeField, Tooltip("달려들 때 카메라 기준으로 옆으로 비켜서는 거리(m). 뒤에서 보는 카메라일 때 대상에 가려지는 것을 막는 용도입니다. 적 턴 카메라(Defend 샷)는 비스듬히 뒤에서 보므로 보통 0이면 되고, 그래도 가리면 0.5 정도로 올리세요.")]
+    private float approachSideOffset = 0f;
+    [Header("공격 전 템포 (플레이어가 인지할 시간)")]
+    [SerializeField, Tooltip("'○○의 △△!' 안내 문구를 보여주는 시간(초)")]
+    private float announceDuration = 1.2f;
+    [SerializeField, Tooltip("안내가 사라지고 방어 버튼이 뜬 뒤, 몬스터가 움직이기 시작할 때까지 기다리는 시간(초)")]
+    private float readyDelay = 1.0f;
+    [SerializeField, Tooltip("몬스터가 대상 앞에 도착한 뒤 공격 모션을 시작하기까지 숨 고르는 시간(초)")]
+    private float windupDelay = 0.3f;
+
+    [Header("타격 연출 (마커의 effect)")]
+    [SerializeField, Tooltip("공간 출렁임 세기 (0~1)")]
+    private float rippleStrength = 0.35f;
+    [SerializeField, Tooltip("공간 출렁임 길이(초)")]
+    private float rippleDuration = 0.7f;
+    [SerializeField, Tooltip("포효 음파 고리 색 (알파 = 진하기)")]
+    private Color roarWaveColor = new Color(1f, 0.82f, 0.82f, 0.85f);
+    [SerializeField, Tooltip("포효 음파가 나오는 입 높이(m)와 앞쪽 거리(m)")]
+    private Vector2 roarMouthOffset = new Vector2(1.6f, 0.4f);
+
+    [Header("반격 (모든 타를 패링했을 때)")]
+    [SerializeField, Tooltip("한 패턴의 모든 타를 패링하면, 마지막 패링 순간 바로 반격합니다.")]
+    private bool counterOnPerfectParry = true;
+    [SerializeField, Tooltip("반격 데미지 = 플레이어 공격력 × 이 값")]
+    private float counterDamageMultiplier = 1.5f;
+    [SerializeField, Tooltip("반격할 때 플레이어 공격 모션 재생 속도 (빠를수록 즉각적)")]
+    private float counterAnimSpeed = 1.5f;
+    [SerializeField, Tooltip("공격 모션 시작부터 타격까지 시간(초, 1배속 기준). PlayerAttack 타임라인의 DoAttack→데미지 간격과 같은 1초")]
+    private float counterHitDelay = 1.0f;
+    [SerializeField, Tooltip("타격 후 자세를 거두는 시간(초, 1배속 기준)")]
+    private float counterRecoverTime = 0.6f;
+    [SerializeField, Tooltip("이 거리(m)보다 멀면 반격 전에 순식간에 붙습니다.")]
+    private float counterReach = 1.6f;
+    [SerializeField, Tooltip("반격 타격 순간 시간이 거의 멈추는 길이(현실 초)")]
+    private float counterHitStop = 0.12f;
+
+    private void Awake()
+    {
+        m_unitEnemy = GetComponent<UnitController>();
+    }
+
+    private void OnDisable()
+    {
+        Time.timeScale = 1.0f;
+    }
+
+    public void ExecuteTurn(List<UnitController> playerUnits, System.Action onTurnFinished)
+    {
+        StartCoroutine(EnemyTurnRoutine(playerUnits, onTurnFinished));
+    }
+
+    private IEnumerator EnemyTurnRoutine(List<UnitController> playerUnits, System.Action onTurnFinished)
+    {
+        Debug.Log($"{m_unitEnemy.unitName}의 턴 시작!");
+        List<UnitController> alivePlayers = playerUnits.FindAll(p => p.currentHP > 0);
+
+        if (alivePlayers.Count > 0)
+        {
+            UnitController target = alivePlayers[Random.Range(0, alivePlayers.Count)];
+            BattleManager.Instance.CurrentTarget = target;
+
+            EnemyAttackPattern pattern = PickPattern();
+            if (pattern != null)
+            {
+                yield return StartCoroutine(PatternRoutine(target, pattern));
+            }
+            else
+            {
+                // 패턴이 등록되지 않은 몬스터는 기본 공격(EnemyAttack 타임라인)으로 공격합니다.
+                yield return new WaitForSeconds(2.0f);
+                if (BattleUIManager.Instance != null) BattleUIManager.Instance.HideActionNotification();
+                Debug.Log($"{m_unitEnemy.unitName}이(가) {target.unitName}에게 공격!");
+                yield return StartCoroutine(AttackRoutine(target));
+            }
+        }
+        onTurnFinished?.Invoke();
+    }
+
+    // ==========================================
+    // [공격 패턴] 선택 → 안내 → 준비 → 접근 → 타임라인 재생(예고 섬광 + 타격 판정) → 반격 → 복귀
+    // ==========================================
+    private EnemyAttackPattern PickPattern()
+    {
+        EnemyDataSO data = m_unitEnemy.EnemyData;
+        if (data == null || data.attackPatterns == null) return null;
+
+        float hpRatio = m_unitEnemy.maxHP > 0 ? (float)m_unitEnemy.currentHP / m_unitEnemy.maxHP : 1f;
+        List<EnemyAttackPattern> usable = data.attackPatterns.Where(p => p != null && p.IsUsable(hpRatio)).ToList();
+        if (usable.Count == 0) return null;
+        if (usable.Count > 1) usable.Remove(m_lastPattern); // 같은 패턴이 연속으로 나오지 않게
+
+        float roll = Random.value * usable.Sum(p => p.weight);
+        foreach (EnemyAttackPattern p in usable)
+        {
+            roll -= p.weight;
+            if (roll <= 0f) return m_lastPattern = p;
+        }
+        return m_lastPattern = usable[usable.Count - 1];
+    }
+
+    private IEnumerator PatternRoutine(UnitController target, EnemyAttackPattern pattern)
+    {
+        BattleUIManager ui = BattleUIManager.Instance;
+        PlayableDirector director = BattleManager.Instance.enemyAttackDirector;
+        PlayerBattleController defender = target.GetComponent<PlayerBattleController>();
+        List<EnemyHitMarker> hits = pattern.GetHitMarkers();
+        bool partyWide = hits.Exists(h => h.hitsAllAllies);
+        Debug.Log($"[EnemyPattern] {m_unitEnemy.unitName} → {(partyWide ? "아군 전체" : target.unitName)} : {pattern.displayName} ({hits.Count}타)");
+
+        BattleCameraManager cam = BattleCameraManager.Instance;
+
+        // 1. 패턴 이름 안내. 카메라는 대상 캐릭터 등 뒤에서 몬스터를 바라봄 (적 / 플레이어 / 카메라)
+        //    이 구도는 공격이 끝날 때까지 바뀌지 않아, 플레이어가 몬스터의 움직임을 계속 보면서 반응할 수 있습니다.
+        if (cam != null) cam.ShowShot(BattleCameraManager.Shot.Defend, target.transform, transform);
+        if (ui != null) ui.ShowActionNotification($"{m_unitEnemy.unitName}의 {pattern.displayName}!");
+        yield return new WaitForSeconds(announceDuration);
+
+        // 2. 준비: 방어 버튼을 띄우고 잠시 대기 (몬스터는 아직 가만히)
+        if (ui != null)
+        {
+            ui.HideActionNotification();
+            ui.ShowPlayerActionUI(true, false); // 회피/패링 버튼
+        }
+        yield return new WaitForSeconds(readyDelay);
+
+        // 3. 대상 앞까지 달려들기 (달리기 모션, 대상을 바라봄. approachSideOffset > 0이면 옆으로 비켜섬)
+        Vector3 home = m_unitEnemy.originalPosition;
+        Quaternion homeRotation = transform.rotation;
+        if (pattern.approachTarget)
+        {
+            Vector3 destination = GetApproachPosition(target.transform.position, pattern.approachDistance);
+            Vector3 look = target.transform.position - destination;
+            look.y = 0f;
+            Quaternion face = look.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(look) : transform.rotation;
+
+            PlayEnemyState(approachRunState, 0.15f);
+            transform.DORotateQuaternion(face, approachDuration * 0.5f);
+            yield return transform.DOMove(destination, approachDuration).SetEase(Ease.InOutSine).WaitForCompletion();
+            PlayEnemyState(idleState, 0.2f);
+        }
+        yield return new WaitForSeconds(windupDelay);
+
+        if (defender != null) defender.EnableDefenseMode();
+
+        // 4. 타임라인 재생: 트랙은 종류별로 자동 연결, Enemy Hit 마커마다 예고 섬광 → 판정
+        director.Stop();
+        director.playableAsset = pattern.timeline;
+        BindTracks(director, pattern.timeline, GetAnimator());
+        Time.timeScale = pattern.playbackSpeed;
+        director.time = 0;
+        director.Play();
+
+        int nextTelegraph = 0, nextHit = 0, parried = 0;
+        double duration = pattern.timeline.duration;
+        bool interrupted = false;
+        bool counterNow = false;
+        while (director.state == PlayState.Playing && director.time < duration)
+        {
+            double t = director.time;
+            while (nextTelegraph < hits.Count && t >= hits[nextTelegraph].time - telegraphLead)
+            {
+                TelegraphFlash.Play(transform, telegraphColor);
+                nextTelegraph++;
+            }
+            while (nextHit < hits.Count && t >= hits[nextHit].time)
+            {
+                if (ResolveHit(target, defender, pattern, hits[nextHit]) == QTEResult.Parried) parried++;
+                nextHit++;
+            }
+            // 아군 전체 공격은 대상이 쓰러져도 남은 아군이 있으면 대상을 바꿔 계속합니다.
+            if (partyWide && target.currentHP <= 0) SwitchToNextAlly(ref target, ref defender, cam);
+            if (m_unitEnemy.currentHP <= 0 || target.currentHP <= 0) { interrupted = true; break; }
+            if (IsPerfectParry(nextHit, parried, hits.Count)) { counterNow = true; break; } // 마지막 타까지 전부 패링 → 즉시 반격
+            yield return null;
+        }
+        // 마지막 타가 타임라인 끝 프레임과 겹쳐 빠졌다면 마저 판정
+        while (!interrupted && !counterNow && nextHit < hits.Count && m_unitEnemy.currentHP > 0 && target.currentHP > 0)
+        {
+            if (ResolveHit(target, defender, pattern, hits[nextHit]) == QTEResult.Parried) parried++;
+            nextHit++;
+        }
+        counterNow |= !interrupted && IsPerfectParry(nextHit, parried, hits.Count);
+
+        // 패턴 정리 (반격하는 경우 몬스터의 남은 회복 동작을 끊고 바로 넘어감)
+        director.Stop();
+        Time.timeScale = 1f;
+        if (defender != null) defender.DisableDefenseMode();
+        if (ui != null) ui.ShowPlayerActionUI(false, false);
+
+        // 5. 모든 타를 패링했다면 그 자리에서 즉시 반격
+        if (counterOnPerfectParry && counterNow && target.currentHP > 0 && m_unitEnemy.currentHP > 0)
+            yield return StartCoroutine(CounterRoutine(target));
+
+        // 6. 제자리로 복귀 (방향도 원래대로)
+        if (pattern.approachTarget && m_unitEnemy.currentHP > 0)
+        {
+            PlayEnemyState(approachRunState, 0.15f);
+            transform.DORotateQuaternion(homeRotation, approachDuration);
+            yield return transform.DOMove(home, approachDuration).SetEase(Ease.InOutSine).WaitForCompletion();
+            PlayEnemyState(idleState, 0.2f);
+        }
+        if (BattleCameraManager.Instance != null) BattleCameraManager.Instance.ResetToMainView();
+
+        yield return new WaitForSeconds(0.3f);
+        if (ui != null) ui.HideActionNotification();
+    }
+
+    /// <summary>몬스터 애니메이터의 상태로 바로 전환합니다. 해당 상태가 없는 몬스터면 아무것도 하지 않습니다.</summary>
+    private void PlayEnemyState(string stateName, float fade)
+    {
+        Animator anim = GetAnimator();
+        if (anim == null || string.IsNullOrEmpty(stateName)) return;
+        int hash = Animator.StringToHash(stateName);
+        if (anim.HasState(0, hash)) anim.CrossFadeInFixedTime(hash, fade, 0);
+    }
+
+    private bool IsPerfectParry(int resolvedHits, int parried, int totalHits) =>
+        counterOnPerfectParry && totalHits > 0 && resolvedHits == totalHits && parried == totalHits &&
+        m_unitEnemy.currentHP > 0;
+
+    /// <summary>
+    /// 대상 앞 distance 위치를 구하되, 카메라→대상 시선에서 옆으로 비켜서서 공격 모션이 가려지지 않게 합니다.
+    /// 대상이 화면 오른쪽에 있으면 왼쪽(화면 중앙 쪽)으로 비켜섭니다.
+    /// </summary>
+    private Vector3 GetApproachPosition(Vector3 targetPos, float distance)
+    {
+        Vector3 away = transform.position - targetPos;
+        away.y = 0f;
+        Vector3 destination = targetPos + away.normalized * distance;
+
+        Camera cam = Camera.main;
+        if (cam != null && approachSideOffset > 0f)
+        {
+            Vector3 right = cam.transform.right;
+            right.y = 0f;
+            right.Normalize();
+            float side = Vector3.Dot(targetPos - cam.transform.position, right) >= 0f ? -1f : 1f;
+            Vector3 offset = targetPos + (destination - targetPos + right * side * approachSideOffset).normalized * distance;
+            destination = offset;
+        }
+
+        destination.y = transform.position.y;
+        return destination;
+    }
+
+    /// <summary>타격 마커에 지정된 연출 (공간 출렁임, 포효 음파). 방어 결과와 상관없이 그 순간에 나옵니다.</summary>
+    private void PlayHitEffect(EnemyHitMarker.HitEffect effect)
+    {
+        if (effect == EnemyHitMarker.HitEffect.None) return;
+
+        Vector3 mouth = transform.position + Vector3.up * roarMouthOffset.x + transform.forward * roarMouthOffset.y;
+        SpaceWarpEffect.Ripple(Camera.main, mouth, rippleStrength, rippleDuration);
+        if (effect == EnemyHitMarker.HitEffect.RoarWave)
+            RoarShockwave.Play(mouth, transform.position, roarWaveColor);
+    }
+
+    /// <summary>살아 있는 아군 목록</summary>
+    private static List<UnitController> AliveAllies()
+    {
+        BattleManager bm = BattleManager.Instance;
+        return bm != null ? bm.PlayerUnits.FindAll(p => p != null && p.currentHP > 0) : new List<UnitController>();
+    }
+
+    /// <summary>대상이 쓰러졌을 때 살아 있는 다른 아군으로 대상과 방어 입력, 카메라를 옮깁니다.</summary>
+    private void SwitchToNextAlly(ref UnitController target, ref PlayerBattleController defender, BattleCameraManager cam)
+    {
+        List<UnitController> alive = AliveAllies();
+        if (alive.Count == 0) return;
+
+        if (defender != null) defender.DisableDefenseMode();
+        target = alive[0];
+        BattleManager.Instance.CurrentTarget = target;
+        defender = target.GetComponent<PlayerBattleController>();
+        if (defender != null) defender.EnableDefenseMode();
+        if (cam != null) cam.ShowShot(BattleCameraManager.Shot.Defend, target.transform, transform);
+    }
+
+    private QTEResult ResolveHit(UnitController target, PlayerBattleController defender, EnemyAttackPattern pattern, EnemyHitMarker hit)
+    {
+        QTEResult result = defender != null ? defender.ResolveIncomingHit(hit.parryable, hit.dodgeable) : QTEResult.None;
+        float multiplier = pattern.damageMultiplier * hit.damageMultiplier;
+        PlayHitEffect(hit.effect);
+
+        // 맞는 쪽: 보통은 대상 한 명, "아군 전체" 타는 살아 있는 아군 모두. 방어 결과(입력 한 번)는 모두에게 같이 적용됩니다.
+        List<UnitController> victims = hit.hitsAllAllies ? AliveAllies() : new List<UnitController> { target };
+
+        switch (result)
+        {
+            case QTEResult.Parried:
+                // 패링 순간에는 막기만 합니다. 적에게 주는 데미지는 반격 연출(CounterRoutine)의 타격 순간에 들어갑니다.
+                if (defender != null)
+                    foreach (UnitController v in victims) v.GainAP(defender.apGainOnParry);
+                ShowBriefNotice(hit.hitsAllAllies ? "전원 패링!" : "패링!");
+                break;
+            case QTEResult.Dodged:
+                ShowBriefNotice(hit.hitsAllAllies ? "전원 회피!" : "회피!");
+                break;
+            default:
+                int damage = Mathf.Max(1, Mathf.RoundToInt(m_unitEnemy.power * multiplier));
+                foreach (UnitController v in victims) v.TakeDamage(damage);
+                break;
+        }
+
+        // 화면 흔들림: 맞으면 크게, 패링은 짧고 약하게
+        BattleCameraManager cam = BattleCameraManager.Instance;
+        if (cam != null)
+        {
+            if (result == QTEResult.None) cam.Shake(0.12f, 0.3f);
+            else if (result == QTEResult.Parried) cam.Shake(0.06f, 0.15f);
+        }
+        Debug.Log($"[EnemyPattern] {pattern.displayName} 타격 t={hit.time:F2} → {result}");
+        return result;
+    }
+
+    /// <summary>
+    /// 마지막 패링 순간 바로 이어지는 반격.
+    /// (멀면 순식간에 붙기) → 빠른 베기 → 타격 순간 공간 뒤틀림 + 히트스톱 + 몬스터 밀려남 → 제자리 복귀
+    /// </summary>
+    private IEnumerator CounterRoutine(UnitController player)
+    {
+        Debug.Log($"[EnemyPattern] 반격! {player.unitName} → {m_unitEnemy.unitName}");
+        ShowBriefNotice("반격!");
+        BattleCameraManager cam = BattleCameraManager.Instance;
+        if (cam != null) cam.ShowShot(BattleCameraManager.Shot.Counter, player.transform, transform);
+
+        Transform p = player.transform;
+        Vector3 playerHome = player.originalPosition;
+        Quaternion playerHomeRotation = p.rotation;
+
+        // 1. 몬스터를 바라보고, 멀면 순식간에 붙기
+        Vector3 toEnemy = transform.position - p.position;
+        toEnemy.y = 0f;
+        if (toEnemy.sqrMagnitude > 0.0001f) p.DORotateQuaternion(Quaternion.LookRotation(toEnemy), 0.1f);
+        if (toEnemy.magnitude > counterReach)
+        {
+            Vector3 dest = transform.position - toEnemy.normalized * counterReach;
+            dest.y = p.position.y;
+            yield return p.DOMove(dest, 0.15f).SetEase(Ease.OutExpo).WaitForCompletion();
+        }
+
+        // 2. 빠른 베기 (각 캐릭터 전투 애니메이터의 DoAttack = 평소 공격 모션)
+        Animator anim = player.GetComponentInChildren<Animator>();
+        float prevSpeed = anim != null ? anim.speed : 1f;
+        if (anim != null)
+        {
+            anim.speed = counterAnimSpeed;
+            anim.SetTrigger("DoAttack");
+        }
+        yield return new WaitForSeconds(counterHitDelay / counterAnimSpeed);
+
+        // 3. 타격: 공간 뒤틀림 + 히트스톱 + 몬스터가 뒤로 밀려남
+        if (m_unitEnemy.currentHP > 0)
+        {
+            m_unitEnemy.TakeDamage(Mathf.Max(1, Mathf.RoundToInt(player.power * counterDamageMultiplier)));
+            SpaceWarpEffect.Play(Camera.main, transform.position + Vector3.up * 1.2f);
+            if (cam != null) cam.Shake(0.25f, 0.4f);
+            Vector3 push = transform.position - p.position;
+            push.y = 0f;
+            transform.DOPunchPosition(push.normalized * 0.35f, 0.35f, 6, 0.4f);
+
+            Time.timeScale = 0.05f;
+            yield return new WaitForSecondsRealtime(counterHitStop);
+            Time.timeScale = 1f;
+        }
+
+        // 4. 자세를 거두고 제자리로
+        yield return new WaitForSeconds(counterRecoverTime / counterAnimSpeed);
+        if (anim != null) anim.speed = prevSpeed;
+        p.DORotateQuaternion(playerHomeRotation, 0.25f);
+        yield return p.DOMove(playerHome, 0.3f).SetEase(Ease.InOutQuad).WaitForCompletion();
+    }
+
+    private void ShowBriefNotice(string message)
+    {
+        BattleUIManager ui = BattleUIManager.Instance;
+        if (ui == null) return;
+        ui.ShowActionNotification(message);
+        if (m_hideNotice != null) StopCoroutine(m_hideNotice);
+        m_hideNotice = StartCoroutine(HideNoticeAfter(0.5f));
+    }
+
+    private IEnumerator HideNoticeAfter(float seconds)
+    {
+        yield return new WaitForSecondsRealtime(seconds);
+        if (BattleUIManager.Instance != null) BattleUIManager.Instance.HideActionNotification();
+        m_hideNotice = null;
+    }
+
+    /// <summary>
+    /// 패턴 타임라인의 트랙을 종류별로 연결합니다. (애니메이션 → 이 몬스터)
+    /// 시네머신 트랙은 규칙 카메라를 끈 경우(BattleCameraManager.useTimelineCameras)에만 메인 카메라에 연결합니다.
+    /// </summary>
+    private static void BindTracks(PlayableDirector director, TimelineAsset timeline, Animator enemyAnim)
+    {
+        bool useTimelineCameras = BattleCameraManager.Instance == null || BattleCameraManager.Instance.UseTimelineCameras;
+        CinemachineBrain brain = Camera.main != null ? Camera.main.GetComponent<CinemachineBrain>() : null;
+        foreach (TrackAsset track in timeline.GetOutputTracks())
+        {
+            if (track is AnimationTrack) director.SetGenericBinding(track, enemyAnim);
+            else if (track is CinemachineTrack) director.SetGenericBinding(track, useTimelineCameras ? brain : null);
+        }
+    }
+
+    // ==========================================
+    // [기본 공격] 공격 패턴이 없는 몬스터용: EnemyAttack 타임라인을 0.5배속으로 재생하고 시그널로 판정
+    // ==========================================
+    private IEnumerator AttackRoutine(UnitController target)
+    {
+        string message = $"{m_unitEnemy.unitName}가 {target.unitName}에게 강력한 발차기 공격을 합니다.";
+        if (BattleUIManager.Instance != null) BattleUIManager.Instance.ShowActionNotification(message);
+
+        yield return new WaitForSeconds(2f);
+        if (BattleUIManager.Instance != null) BattleUIManager.Instance.HideActionNotification();
+
+        Time.timeScale = 0.5f;
+
+        if (BattleUIManager.Instance != null)
+            BattleUIManager.Instance.ShowPlayerActionUI(true, false);
+        if (BattleCameraManager.Instance != null)
+            BattleCameraManager.Instance.ShowShot(BattleCameraManager.Shot.Defend, target.transform, transform);
+
+        PlayerBattleController playerController = target.GetComponent<PlayerBattleController>();
+        if (playerController != null) playerController.EnableDefenseMode();
+
+        PlayableDirector attackTimeline = BattleManager.Instance.enemyAttackDirector;
+
+        if (attackTimeline != null && attackTimeline.playableAsset != null)
+        {
+            attackTimeline.Play();
+            yield return null;
+
+            yield return new WaitUntil(() => attackTimeline.state != PlayState.Playing);
+        }
+        else
+        {
+            Debug.LogError("적 공격 타임라인이 없습니다.");
+            Time.timeScale = 1.0f;
+            target.TakeDamage(m_unitEnemy.power);
+            yield return new WaitForSeconds(1.0f);
+        }
+
+        if (playerController != null) playerController.DisableDefenseMode();
+
+        Time.timeScale = 1.0f;
+        if (BattleUIManager.Instance != null)
+        {
+            BattleUIManager.Instance.HideActionNotification();
+            BattleUIManager.Instance.ShowPlayerActionUI(false, false);
+        }
+        if (BattleCameraManager.Instance != null) BattleCameraManager.Instance.ResetToMainView();
+
+        yield return new WaitForSeconds(0.5f);
+    }
+
+    /// <summary>
+    /// 기본 공격의 타격 판정. EnemyAttack 타임라인의 ApplyDamageToPlayer 시그널(TimeLineController)에서 호출됩니다.
+    /// 참고: 기본 공격은 패링하면 바로 데미지를 되돌려 줍니다. (패턴 공격은 반격 연출에서만 데미지)
+    /// </summary>
+    public void ResolveEnemyAttack(UnitController target)
+    {
+        Time.timeScale = 1.0f;
+
+        QTEResult defenseResult = QTEResult.None;
+        PlayerBattleController playerController = target.GetComponent<PlayerBattleController>();
+
+        if (playerController != null)
+        {
+            defenseResult = playerController.GetCurrentDefenseResult();
+            playerController.DisableDefenseMode();
+        }
+
+        if (defenseResult == QTEResult.Parried)
+        {
+            m_unitEnemy.TakeDamage(target.power);
+            if (playerController != null) target.GainAP(playerController.apGainOnParry); // 패링 성공 보상
+            if (BattleUIManager.Instance != null) BattleUIManager.Instance.ShowActionNotification("패링 성공!");
+        }
+        else if (defenseResult == QTEResult.Dodged)
+        {
+            if (BattleUIManager.Instance != null) BattleUIManager.Instance.ShowActionNotification("회피 성공!");
+        }
+        else
+        {
+            target.TakeDamage(m_unitEnemy.power);
+        }
+    }
+
+    private Animator GetAnimator()
+    {
+        if (m_ani == null) m_ani = m_unitEnemy.GetComponentInChildren<Animator>();
+        return m_ani;
+    }
+}

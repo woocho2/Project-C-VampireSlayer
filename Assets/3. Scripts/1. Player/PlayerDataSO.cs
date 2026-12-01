@@ -1,35 +1,74 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-// ÀÌ Å¬·¡½º´Â À¯´ÏÆ¼¿¡¼­ ÇÃ·¹ÀÌ¾îÀÇ ±âº» Á¤º¸, ½ºÅÈ, ÀÌµ¿ ¹× ÀüÅõ ¼³Á¤À» ¿¡¼Â ÆÄÀÏ·Î ÀúÀå(ScriptableObject)ÇÒ ¼ö ÀÖ°Ô ÇØÁİ´Ï´Ù.
+/// <summary>
+/// íŒŒí‹°ì› í•œ ëª…ì˜ ë°ì´í„° (Create â†’ TurnBased â†’ Player Data).
+/// ì´ë¦„Â·í”„ë¦¬íŒ¹Â·ì „íˆ¬ ìŠ¤íƒ¯Â·í•„ë“œ ì´ë™ ìˆ˜ì¹˜ë¥¼ ìºë¦­í„°ë§ˆë‹¤ ì—ì…‹ìœ¼ë¡œ ê´€ë¦¬í•©ë‹ˆë‹¤.
+///
+/// ì£¼ì˜: í”Œë ˆì´ ì¤‘ì—ëŠ” ì´ ì—ì…‹ ê°’ì„ ë°”ê¾¸ì§€ ì•ŠìŠµë‹ˆë‹¤. (ì—ë””í„°ì—ì„œ ë°”ê¾¸ë©´ ì—ì…‹ íŒŒì¼ ìì²´ê°€ ë°”ë€Œì–´ í”Œë ˆì´ë¥¼ ëë‚´ë„ ë‚¨ìŒ)
+/// ì „íˆ¬ë¥¼ ë„˜ì–´ ë°”ë€ŒëŠ” HPëŠ” GameManagerê°€ ë”°ë¡œ ë³´ê´€í•˜ê³ , ì—¬ê¸° ê°’ì€ "ê²Œì„ ì‹œì‘ ì‹œ ê°’"ìœ¼ë¡œë§Œ ì”ë‹ˆë‹¤.
+/// </summary>
 [CreateAssetMenu(fileName = "New Player Data", menuName = "TurnBased/Player Data")]
 public class PlayerDataSO : ScriptableObject
 {
-    [Header("±âº» Á¤º¸")]
-    public string playerName = "Hero";                  // ÇÃ·¹ÀÌ¾îÀÇ ÀÌ¸§ (±âº»°ª: Hero)
-    public GameObject playerPrefab;                     // ÀüÅõ ¾À¿¡¼­ ¼ÒÈ¯µÉ ÇÃ·¹ÀÌ¾î ÇÁ¸®ÆÕ
-    public GameObject fieldPlayerPrefab;                // ÇÊµå ¾À¿¡¼­ Á¶ÀÛÇÒ ÇÃ·¹ÀÌ¾î ÇÁ¸®ÆÕ
-    public Sprite playerturnSprite;                     // ÅÏÁ¦ UI µî¿¡¼­ »ç¿ëµÉ ÇÃ·¹ÀÌ¾î ÃÊ»óÈ­ ÀÌ¹ÌÁö
+    [Header("ê¸°ë³¸ ì •ë³´")]
+    public string playerName = "Hero";
+    [Tooltip("ì „íˆ¬ ì”¬ì—ì„œ ìŠ¤í…Œì´ì…˜ ì•„ë˜ì— ìƒì„±í•  ëª¨ë¸ (ì „íˆ¬ìš© ì• ë‹ˆë©”ì´í„°)")]
+    public GameObject playerPrefab;
+    [Tooltip("í•„ë“œì—ì„œ í”Œë ˆì´ì–´ ë£¨íŠ¸ ì•„ë˜ì— ìƒì„±í•  ëª¨ë¸ (í•„ë“œìš© ì• ë‹ˆë©”ì´í„°, WeaponController í¬í•¨)")]
+    public GameObject fieldPlayerPrefab;
+    [Tooltip("í„´ ìˆœì„œ UIì™€ ìƒíƒœì°½ì— ì“°ëŠ” ì´ˆìƒí™”")]
+    public Sprite playerturnSprite;
+    [SerializeField, Tooltip("ì‘ì€ íŒŒí‹°Â·ì „íˆ¬ UIì— ì“°ëŠ” ì–¼êµ´ ì´ˆìƒí™”ì…ë‹ˆë‹¤.")]
+    private Sprite facePortrait;
+    public Sprite FacePortrait => facePortrait != null ? facePortrait : playerturnSprite;
+    [Tooltip("ìºë¦­í„° ì •ë³´ì°½ì—ì„œ ì¬ìƒí•  ëŒ€ê¸° Animator Controller")]
+    public RuntimeAnimatorController previewAnimator;
 
-    [Header("ÀüÅõ ½ºÅÈ")]
-    public int maxHealth = 100;                         // ÃÖ´ë Ã¼·Â
-    public int currentHealth = 100;                     // ÇöÀç Ã¼·Â
-    public int maxAP = 5;
+    [Header("ì „íˆ¬ ìŠ¤íƒ¯")]
+    public int maxHealth = 100;
+    [Tooltip("ê²Œì„ ì‹œì‘ ì‹œ HP. ì´í›„ ì „íˆ¬ ì‚¬ì´ì˜ HPëŠ” GameManagerê°€ ë³´ê´€í•©ë‹ˆë‹¤.")]
+    public int currentHealth = 100;
+    [Tooltip("AP ìµœëŒ€ì¹˜. ì „íˆ¬ í™”ë©´ AP ë°”ì˜ ìµœëŒ€ì¹˜ë„ ì´ ê°’ì„ ë”°ë¦…ë‹ˆë‹¤.")]
+    public int maxAP = 10;
+    [Tooltip("ì „íˆ¬ ì‹œì‘ ì‹œ AP")]
     public int currentAP = 2;
-    public int power = 15;                         // ±âº» °ø°İ·Â
+    [Tooltip("ê³µê²©ë ¥: ì¼ë°˜ ê³µê²© ë°ë¯¸ì§€, ë°˜ê²© ë°ë¯¸ì§€(Ã— ë°°ìœ¨)ì˜ ê¸°ì¤€")]
+    public int power = 15;
+    [Tooltip("ë°©ì–´ë ¥: ë°›ëŠ” ë°ë¯¸ì§€ = ë°ë¯¸ì§€ Ã— 100 / (100 + ë°©ì–´ë ¥)")]
     public int defense = 50;
-    public int baseSpeed = 5;                           // ±âº» ¼Óµµ ½ºÅÈ
+    [Tooltip("í–‰ë™ ì†ë„: í–‰ë™ê°’ = 10000 / ì†ë„. í´ìˆ˜ë¡ í„´ì´ ìì£¼ ì˜µë‹ˆë‹¤.")]
+    public int baseSpeed = 5;
 
-    [Header("ÇÊµå ÀÌµ¿ ¹× È¸Àü ¼öÄ¡")]
-    public float walkSpeed = 4f;                        // °È±â ÀÌµ¿ ¼Óµµ
-    public float runSpeed = 10f;                        // ´Ş¸®±â ÀÌµ¿ ¼Óµµ
-    public float jumpHeight = 2f;                       // Á¡ÇÁ ³ôÀÌ
-    public float gravity = -19.62f;                      // Àû¿ëµÉ Áß·Â °ª
-    public float rotationSpeed = 5f;                    // È¸Àü ¼Óµµ
+    [Header("AP íšë“")]
+    [Tooltip("ì¼ë°˜ ê³µê²© í›„ ì–»ëŠ” AP")]
+    public int apGainOnAttack = 1;
+    [Tooltip("íŒ¨ë§ ì„±ê³µ ì‹œ ì–»ëŠ” AP")]
+    public int apGainOnParry = 1;
 
-    [Header("ÇÊµå °¡°¨¼Ó ¼³Á¤")]
-    public float acceleration = 15f;                    // °¡¼Óµµ (¼Óµµ°¡ ºÙ´Â ºü¸§ Á¤µµ)
-    public float deceleration = 2f;                     // °¨¼Óµµ (¸ØÃâ ¶§ ¹Ì²ô·¯Áö´Â Á¤µµ)
+    [Header("ì „íˆ¬ ìŠ¤í‚¬")]
+    [Tooltip("ìºë¦­í„°ê°€ ë°°ìš¸ ìˆ˜ ìˆëŠ” ìŠ¤í‚¬ ëª©ë¡. ì²« ìŠ¤í‚¬ì€ 1í˜ì´ì§€ Qì— ê¸°ë³¸ ì¥ì°©ë©ë‹ˆë‹¤.")]
+    public List<BattleSkill> battleSkills = new List<BattleSkill>();
 
-    [Header("ÇÊµå ÀüÅõ ¼³Á¤")]
-    public float startBattleTime = 10f;                 // ÀüÅõ °ü·Ã »óÅÂ(¹ßµµ µî)¸¦ À¯ÁöÇÏ´Â ½Ã°£
+    [Header("í•„ë“œ ì´ë™")]
+    [Tooltip("ê±·ê¸° ì†ë„ (m/s)")]
+    public float walkSpeed = 4f;
+    [Tooltip("ë‹¬ë¦¬ê¸° ì†ë„ (m/s, Shift)")]
+    public float runSpeed = 10f;
+    [Tooltip("ì í”„ ë†’ì´ (m)")]
+    public float jumpHeight = 2f;
+    [Tooltip("ì¤‘ë ¥ ê°€ì†ë„ (ìŒìˆ˜). ë–¨ì–´ì§ˆ ë•ŒëŠ” PlayerMoveControllerì˜ ë‚™í•˜ ë°°ìˆ˜ê°€ ì¶”ê°€ë¡œ ê³±í•´ì§‘ë‹ˆë‹¤.")]
+    public float gravity = -19.62f;
+    [Tooltip("ì´ë™ ë°©í–¥ìœ¼ë¡œ ëª¸ì„ ëŒë¦¬ëŠ” ë¹ ë¥´ê¸°")]
+    public float rotationSpeed = 5f;
+
+    [Header("í•„ë“œ ê°€ê°ì†")]
+    [Tooltip("ê°€ì†: í´ìˆ˜ë¡ ìµœê³  ì†ë„ì— ë¹¨ë¦¬ ë„ë‹¬")]
+    public float acceleration = 15f;
+    [Tooltip("ê°ì†: ì‘ì„ìˆ˜ë¡ ë©ˆì¶œ ë•Œ ë” ë¯¸ë„ëŸ¬ì§")]
+    public float deceleration = 2f;
+
+    [Header("í•„ë“œ ë¬´ê¸°")]
+    [Tooltip("ì¹¼ì„ ë½‘ì€ ë’¤ ì´ ì‹œê°„(ì´ˆ) ë™ì•ˆ í–‰ë™ì´ ì—†ìœ¼ë©´ ì¹¼ì„ ë„£ìŠµë‹ˆë‹¤. (ë³€ìˆ˜ ì´ë¦„ì„ ë°”ê¾¸ë©´ ì—ì…‹ì— ì €ì¥ëœ ê°’ì´ ëŠê¸°ë¯€ë¡œ startBattleTime ê·¸ëŒ€ë¡œ ë‘ )")]
+    public float startBattleTime = 10f;
 }
