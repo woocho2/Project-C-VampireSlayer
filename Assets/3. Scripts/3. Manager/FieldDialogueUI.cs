@@ -27,8 +27,8 @@ public sealed class FieldDialogueUI : MonoBehaviour
     internal void Initialize(Action onClosed)
     {
         closed = onClosed;
-        prompt.gameObject.SetActive(false);
-        panel.gameObject.SetActive(false);
+        UIPanelTransition.HideImmediately(prompt.gameObject);
+        UIPanelTransition.HideImmediately(panel.gameObject);
         nextButton.onClick.AddListener(Advance);
         closeButton.onClick.AddListener(Close);
     }
@@ -39,8 +39,12 @@ public sealed class FieldDialogueUI : MonoBehaviour
         if (ReferenceEquals(nearbyTarget, target)) return;
 
         nearbyTarget = target;
-        prompt.gameObject.SetActive(target != null);
-        if (target != null) promptName.text = target.DisplayName;
+        if (target == null) UIPanelTransition.Hide(prompt.gameObject);
+        else
+        {
+            promptName.text = target.DisplayName;
+            UIPanelTransition.Show(prompt.gameObject);
+        }
     }
 
     internal FieldDialogueTarget OpenNearbyDialogue()
@@ -56,22 +60,29 @@ public sealed class FieldDialogueUI : MonoBehaviour
         lineIndex = 0;
         ShowLine();
         RefreshTarget(null);
-        panel.gameObject.SetActive(true);
+        UIPanelTransition.Show(panel.gameObject);
         return target;
     }
 
     internal void Advance()
     {
-        if (!IsOpen) return;
+        if (!IsOpen || currentLines == null) return;
         if (++lineIndex == currentLines.Length) Close();
         else ShowLine();
     }
 
     internal void Close()
     {
-        if (!IsOpen) return;
-        panel.gameObject.SetActive(false);
+        if (!IsOpen || currentLines == null) return;
         currentLines = null;
+        UIPanelTransition.Hide(panel.gameObject, closed);
+    }
+
+    internal void CloseImmediately()
+    {
+        if (!IsOpen) return;
+        currentLines = null;
+        UIPanelTransition.HideImmediately(panel.gameObject);
         closed?.Invoke();
     }
 
@@ -81,6 +92,6 @@ public sealed class FieldDialogueUI : MonoBehaviour
         speaker.text = string.IsNullOrEmpty(line.Speaker) ? defaultSpeaker : line.Speaker;
         body.text = line.Text;
         progress.text = $"{lineIndex + 1} / {currentLines.Length}";
-        nextLabel.text = lineIndex == currentLines.Length - 1 ? "닫기" : "다음";
+        nextLabel.text = lineIndex == currentLines.Length - 1 ? "F  닫기" : "F  다음";
     }
 }

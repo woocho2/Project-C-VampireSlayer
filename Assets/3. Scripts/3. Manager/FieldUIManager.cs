@@ -103,8 +103,8 @@ public class FieldUIManager : MonoBehaviour
         }
         Instance = this;
 
-        partyPopup.gameObject.SetActive(false);
-        characterPanel.gameObject.SetActive(false);
+        UIPanelTransition.HideImmediately(partyPopup.gameObject);
+        UIPanelTransition.HideImmediately(characterPanel.gameObject);
         closeButton.onClick.AddListener(CloseCharacterPanel);
         runeTab.onClick.AddListener(() => ShowLoadoutTab(false));
         skillTab.onClick.AddListener(() => ShowLoadoutTab(true));
@@ -113,7 +113,7 @@ public class FieldUIManager : MonoBehaviour
             card.slotPosition = card.panel.anchoredPosition;
             card.equipButton.onClick.AddListener(() => ToggleRune(card.rune));
         }
-        if (runePickupNotice != null) runePickupNotice.gameObject.SetActive(false);
+        if (runePickupNotice != null) UIPanelTransition.HideImmediately(runePickupNotice.gameObject);
         preview.Initialize(modelImage);
         if (dialogue != null) dialogue.Initialize(ResumeFromModal);
 
@@ -145,10 +145,10 @@ public class FieldUIManager : MonoBehaviour
         HandleFieldUIInput();
 
         if (partyPopup.gameObject.activeSelf && Time.unscaledTime >= partyVisibleUntil)
-            partyPopup.gameObject.SetActive(false);
+            UIPanelTransition.Hide(partyPopup.gameObject);
         if (runePickupNotice != null && runePickupNotice.gameObject.activeSelf &&
             Time.unscaledTime >= runePickupVisibleUntil)
-            runePickupNotice.gameObject.SetActive(false);
+            UIPanelTransition.Hide(runePickupNotice.gameObject);
     }
 
     private void HandleFieldUIInput()
@@ -186,7 +186,8 @@ public class FieldUIManager : MonoBehaviour
 
         runePickupTitle.text = $"{card.title.text} 획득";
         runePickupVisibleUntil = Time.unscaledTime + RunePickupDisplaySeconds;
-        runePickupNotice.gameObject.SetActive(true);
+        UIPanelTransition.Show(runePickupNotice.gameObject);
+        UIPanelTransition.Emphasize(runePickupNotice.gameObject);
     }
 
     private void LateUpdate()
@@ -203,8 +204,12 @@ public class FieldUIManager : MonoBehaviour
     private void OnDisable()
     {
         if (!timeScaleBeforeModal.HasValue) return;
-        if (IsCharacterPanelOpen) CloseCharacterPanel();
-        else if (dialogue != null && dialogue.IsOpen) dialogue.Close();
+        if (IsCharacterPanelOpen)
+        {
+            UIPanelTransition.HideImmediately(characterPanel.gameObject);
+            FinishCharacterPanelClose();
+        }
+        else if (dialogue != null && dialogue.IsOpen) dialogue.CloseImmediately();
         ResumeFromModal();
     }
 
@@ -259,14 +264,20 @@ public class FieldUIManager : MonoBehaviour
 
         if (!showPopup) return;
         partyVisibleUntil = Time.unscaledTime + PartyDisplaySeconds;
-        partyPopup.gameObject.SetActive(!IsFieldInputBlocked);
+        if (!IsFieldInputBlocked) UIPanelTransition.Show(partyPopup.gameObject);
     }
 
     public void ToggleCharacterPanel()
     {
-        if (IsCharacterPanelOpen)
+        if (UIPanelTransition.WantsVisible(characterPanel.gameObject))
         {
             CloseCharacterPanel();
+            return;
+        }
+        if (IsCharacterPanelOpen)
+        {
+            // 닫히는 도중 P를 다시 눌렀으면 현재 위치와 투명도에서 열기를 이어 갑니다.
+            UIPanelTransition.Show(characterPanel.gameObject);
             return;
         }
 
@@ -276,14 +287,19 @@ public class FieldUIManager : MonoBehaviour
         if (index < 0) return;
 
         PauseForModal();
-        characterPanel.gameObject.SetActive(true);
+        UIPanelTransition.Show(characterPanel.gameObject);
         ShowLoadoutTab(false);
         SelectCharacter(index);
     }
 
     private void CloseCharacterPanel()
     {
-        if (characterPanel != null) characterPanel.gameObject.SetActive(false);
+        if (!UIPanelTransition.WantsVisible(characterPanel.gameObject)) return;
+        UIPanelTransition.Hide(characterPanel.gameObject, FinishCharacterPanelClose);
+    }
+
+    private void FinishCharacterPanelClose()
+    {
         selectedIndex = -1;
         if (preview != null) preview.Clear();
         ResumeFromModal();
@@ -291,9 +307,9 @@ public class FieldUIManager : MonoBehaviour
 
     private void PauseForModal()
     {
-        timeScaleBeforeModal = Time.timeScale;
+        timeScaleBeforeModal ??= Time.timeScale;
         Time.timeScale = 0f;
-        partyPopup.gameObject.SetActive(false);
+        UIPanelTransition.Hide(partyPopup.gameObject);
     }
 
     private void ResumeFromModal()
@@ -301,7 +317,8 @@ public class FieldUIManager : MonoBehaviour
         if (timeScaleBeforeModal is not float timeScale) return;
         Time.timeScale = timeScale;
         timeScaleBeforeModal = null;
-        if (partyPopup != null) partyPopup.gameObject.SetActive(Time.unscaledTime < partyVisibleUntil);
+        if (isActiveAndEnabled && partyPopup != null && Time.unscaledTime < partyVisibleUntil)
+            UIPanelTransition.Show(partyPopup.gameObject);
         nextMapRefresh = 0;
     }
 
@@ -311,10 +328,11 @@ public class FieldUIManager : MonoBehaviour
         var data = gm.partyMembers[index];
         if (data == null || selectedIndex == index) return;
         selectedIndex = index;
-        characterName.text = $"{data.playerName}  <size=65%>Lv. {gm.PartyLevel}</size>";
-        hp.text = $"{gm.GetPartyHP(index)} / {data.maxHealth}";
-        attack.text = data.power.ToString();
-        defense.text = data.defense.ToString();
+        int level = gm.PartyLevel;
+        characterName.text = $"{data.playerName}  <size=60%>Lv. {level}   XP {gm.PartyExperience}/{gm.ExperienceForNextLevel}</size>";
+        hp.text = $"{gm.GetPartyHP(index)} / {data.MaxHealthAtLevel(level)}";
+        attack.text = data.AttackAtLevel(level).ToString("0.##");
+        defense.text = data.DefenseAtLevel(level).ToString("0.##");
 
         foreach (var entry in rosterByIndex) entry.Value.highlight.enabled = entry.Key == index;
         preview.Show(data);

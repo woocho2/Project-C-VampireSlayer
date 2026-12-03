@@ -42,11 +42,13 @@ public class GameManager : MonoBehaviour
     public bool IsTransitioningToBattle => isTransitioning;
 
     public int PartyLevel { get; private set; } = 1;
+    public long PartyExperience { get; private set; }
+    public long ExperienceForNextLevel => 5L * PartyLevel * (PartyLevel + 1L);
 
     private readonly HashSet<RuneType> acquiredRunes = new();
     private readonly Dictionary<PlayerDataSO, RuneType> equippedRunes = new();
     private readonly Dictionary<PlayerDataSO, BattleSkill[]> equippedSkills = new();
-    private bool m_currentEncounterGrantsLevelUp;
+    private bool m_battleVictoryRecorded;
 
     private int[] m_partyHP;
     private readonly HashSet<string> m_defeatedEncounters = new HashSet<string>();
@@ -186,7 +188,7 @@ public class GameManager : MonoBehaviour
         for (int i = 0; i < count; i++)
         {
             PlayerDataSO data = partyMembers[i];
-            m_partyHP[i] = data != null ? Mathf.Clamp(data.currentHealth, 0, data.maxHealth) : 0;
+            m_partyHP[i] = data != null ? Mathf.Clamp(data.currentHealth, 0, data.MaxHealthAtLevel(PartyLevel)) : 0;
         }
     }
 
@@ -199,7 +201,7 @@ public class GameManager : MonoBehaviour
     public void RestorePartyHP()
     {
         for (int i = 0; i < m_partyHP.Length; i++)
-            m_partyHP[i] = partyMembers[i] != null ? partyMembers[i].maxHealth : 0;
+            m_partyHP[i] = partyMembers[i] != null ? partyMembers[i].MaxHealthAtLevel(PartyLevel) : 0;
     }
 
     public int GetPartyHP(int partyIndex)
@@ -221,14 +223,14 @@ public class GameManager : MonoBehaviour
     /// <param name="player">전투 후 돌아올 위치 (null이면 필드 시작 위치)</param>
     /// <param name="playerFirstStrike">필드에서 먼저 베었으면 true → 아군이 먼저 행동</param>
     public bool StartBattleTransition(EnemyController enemy, Transform player, bool playerFirstStrike) =>
-        StartBattleTransition(new[] { enemy.m_eData }, enemy.EncounterId, player, playerFirstStrike, enemy.GrantsStartingLevelUp);
+        StartBattleTransition(new[] { enemy.m_eData }, enemy.EncounterId, player, playerFirstStrike);
 
     public bool StartBattleTransition(EnemyDataSO targetMonsterData, string encounterId, Transform player, bool playerFirstStrike) =>
         StartBattleTransition(new[] { targetMonsterData }, encounterId, player, playerFirstStrike);
 
     /// <summary>몬스터 여러 마리와의 전투 전환. 승리하면 encounterId 하나가 필드에서 사라집니다.</summary>
     public bool StartBattleTransition(IReadOnlyList<EnemyDataSO> monsters, string encounterId, Transform player,
-        bool playerFirstStrike, bool grantsStartingLevelUp = false)
+        bool playerFirstStrike)
     {
         if (isTransitioning || FieldUIManager.Instance?.IsFieldInputBlocked == true ||
             Time.unscaledTime < m_battleBlockedUntil) return false;
@@ -239,7 +241,7 @@ public class GameManager : MonoBehaviour
             if (monster != null) m_encounteredMonsters.Add(monster);
         }
         m_currentEncounterId = encounterId;
-        m_currentEncounterGrantsLevelUp = grantsStartingLevelUp;
+        m_battleVictoryRecorded = false;
         PlayerFirstStrike = playerFirstStrike;
 
         m_hasReturnPoint = player != null;
@@ -274,19 +276,35 @@ public class GameManager : MonoBehaviour
     /// 승리: 몬스터를 쓰러뜨린 것으로 기록하고, 전투 후 HP를 저장합니다.
     /// partyHP: 파티 인덱스 → 전투 종료 시 HP
     /// </summary>
-    public void OnBattleWon(Dictionary<int, int> partyHP)
+    public void OnBattleWon(Dictionary<int, int> partyHP, long experience)
     {
-        if (!string.IsNullOrEmpty(m_currentEncounterId) &&
-            m_defeatedEncounters.Add(m_currentEncounterId) && m_currentEncounterGrantsLevelUp)
+        if (m_battleVictoryRecorded) return;
+        m_battleVictoryRecorded = true;
+        if (!string.IsNullOrEmpty(m_currentEncounterId)) m_defeatedEncounters.Add(m_currentEncounterId);
+
+        int previousLevel = PartyLevel;
+        PartyExperience += System.Math.Max(0L, experience);
+        while (PartyExperience >= ExperienceForNextLevel)
         {
-            PartyLevel = Mathf.Max(PartyLevel, 2);
+            PartyExperience -= ExperienceForNextLevel;
+            PartyLevel++;
         }
 
-        foreach (KeyValuePair<int, int> pair in partyHP)
+        for (int i = 0; i < m_partyHP.Length; i++)
         {
-            if (pair.Key < 0 || pair.Key >= m_partyHP.Length) continue;
-            int maxHP = partyMembers[pair.Key] != null ? partyMembers[pair.Key].maxHealth : pair.Value;
-            m_partyHP[pair.Key] = Mathf.Clamp(pair.Value > 0 ? pair.Value : reviveHPAfterVictory, 0, maxHP);
+            PlayerDataSO member = partyMembers[i];
+            if (member == null) continue;
+            int maxHP = member.MaxHealthAtLevel(PartyLevel);
+            bool fought = partyHP.TryGetValue(i, out int battleHP);
+            if (fought && battleHP <= 0)
+            {
+                m_partyHP[i] = Mathf.Clamp(reviveHPAfterVictory, 0, maxHP);
+                continue;
+            }
+
+            int remainingHP = fought ? battleHP : m_partyHP[i];
+            int healthGain = remainingHP > 0 ? maxHP - member.MaxHealthAtLevel(previousLevel) : 0;
+            m_partyHP[i] = Mathf.Clamp(remainingHP + healthGain, 0, maxHP);
         }
 
         m_lastBattleWon = true;

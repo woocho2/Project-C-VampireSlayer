@@ -368,8 +368,8 @@ MonoBehaviour:
   displayName: "\uC624\uB798\uB41C \uBB18\uBE44"
   interactionDistance: 2.65
   lines: []
-  dialogueCsv: {fileID: 4900000, guid: 99b3ed285f8444e28e5c48264c4477ae, type: 3}
-  dialogueId: grave_intro
+  dialogueCsv: {fileID: 4900000, guid: 1f44f85a8497407ca3b47d1eb26136bc, type: 3}
+  dialogueId: cemetery_gravestone
   rewardRune: 1
   runeGlow: {fileID: 861596223}
   restoresPartyHP: 0
@@ -495,15 +495,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -541,10 +541,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.8392157, g: 0.8039216, b: 0.7647059, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
-    m_PressedColor: {r: 0.72156864, g: 0.57254905, b: 0.46666667, a: 1}
-    m_SelectedColor: {r: 1, g: 0.92941177, b: 0.83137256, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.4509804, g: 0.42352942, b: 0.40392157, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -604,10 +604,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.8392157, g: 0.8039216, b: 0.7647059, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
-    m_PressedColor: {r: 0.72156864, g: 0.57254905, b: 0.46666667, a: 1}
-    m_SelectedColor: {r: 1, g: 0.92941177, b: 0.83137256, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.4509804, g: 0.42352942, b: 0.40392157, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -640,15 +640,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -683,7 +683,7 @@ RectTransform:
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: -34, y: -23}
-  m_SizeDelta: {x: 68, y: 36}
+  m_SizeDelta: {x: 118, y: 36}
   m_Pivot: {x: 1, y: 1}
 --- !u!1 &35008563
 GameObject:
@@ -752,8 +752,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uBE57\uBB3C\uC5D0 \uB2F3\uC740 \uBB18\uBE44\uC5D0 \uD76C\uBBF8\uD55C \uAE00\uADC0\uAC00 \uB0A8\uC544 \uC788\uB2E4."
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 270743df00f7f674a939f7f971868cbe, type: 2}
+  m_sharedMaterial: {fileID: -3107529992673260736, guid: 270743df00f7f674a939f7f971868cbe, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -959,9 +959,9 @@ MonoBehaviour:
   m_Transition: 1
   m_Colors:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 1, g: 0.78, b: 0.52, a: 1}
-    m_PressedColor: {r: 0.82, g: 0.66, b: 0.56, a: 1}
-    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.61, g: 0.54, b: 0.62, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -994,14 +994,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.25, g: 0.17, b: 0.23, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -3488,10 +3488,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: ESC
+  m_text: "ESC  \uC2A4\uD0B5"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -3618,14 +3618,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.07450981, g: 0.05490196, b: 0.09803922, a: 0.972549}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -3777,15 +3777,15 @@ MonoBehaviour:
       m_Calls: []
   m_text: CHARACTER
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.8901961, g: 0.7294118, b: 0.5019608, a: 1}
+  m_fontColor: {r: 0.82, g: 0.80, b: 0.76, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -3906,14 +3906,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b382efece145dcf40a362ce2264b4798, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -3981,7 +3981,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.078431375, g: 0.05490196, b: 0.09411765, a: 0.9882353}
+  m_Color: {r: 0.08, g: 0.062, b: 0.136, a: 0.20}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -4058,14 +4058,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b382efece145dcf40a362ce2264b4798, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -4135,14 +4135,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b382efece145dcf40a362ce2264b4798, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -4206,21 +4206,21 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 262834863}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 0}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -4289,15 +4289,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -4335,10 +4335,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.8392157, g: 0.8039216, b: 0.7647059, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
-    m_PressedColor: {r: 0.72156864, g: 0.57254905, b: 0.46666667, a: 1}
-    m_SelectedColor: {r: 1, g: 0.92941177, b: 0.83137256, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.4509804, g: 0.42352942, b: 0.40392157, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -4419,9 +4419,9 @@ MonoBehaviour:
   m_Transition: 1
   m_Colors:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 1, g: 0.78, b: 0.52, a: 1}
-    m_PressedColor: {r: 0.82, g: 0.66, b: 0.56, a: 1}
-    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.61, g: 0.54, b: 0.62, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -4454,14 +4454,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.25, g: 0.17, b: 0.23, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -4608,8 +4608,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uC624\uB798\uB41C \uBB18\uBE44"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 270743df00f7f674a939f7f971868cbe, type: 2}
+  m_sharedMaterial: {fileID: -3107529992673260736, guid: 270743df00f7f674a939f7f971868cbe, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5081,8 +5081,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: Teres W. Most
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5170,10 +5170,6 @@ PrefabInstance:
     - target: {fileID: 1743115347406221209, guid: bef75387267f4ac4fa6517f6eeac73fb, type: 3}
       propertyPath: m_Name
       value: Vampire_Field
-      objectReference: {fileID: 0}
-    - target: {fileID: 5473643657247482529, guid: bef75387267f4ac4fa6517f6eeac73fb, type: 3}
-      propertyPath: grantsStartingLevelUp
-      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3344929827172588938, guid: bef75387267f4ac4fa6517f6eeac73fb, type: 3}
       propertyPath: m_LocalPosition.x
@@ -5264,8 +5260,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uCDA9\uACA9\uC758 \uB8EC"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5420,8 +5416,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uC2A4\uD0AC\uC744 \uC120\uD0DD\uD558\uC138\uC694"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5548,14 +5544,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.07450981, g: 0.05490196, b: 0.09803922, a: 0.972549}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -5627,15 +5623,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -5673,10 +5669,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.8392157, g: 0.8039216, b: 0.7647059, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
-    m_PressedColor: {r: 0.72156864, g: 0.57254905, b: 0.46666667, a: 1}
-    m_SelectedColor: {r: 1, g: 0.92941177, b: 0.83137256, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.4509804, g: 0.42352942, b: 0.40392157, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -5830,8 +5826,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uBE44\uC5B4 \uC788\uC74C"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -5967,8 +5963,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uCE90\uB9AD\uD130 \uC815\uBCF4\uCC3D\uC5D0\uC11C \uC7A5\uCC29\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4."
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -6183,6 +6179,8 @@ GameObject:
   - component: {fileID: 414722701}
   - component: {fileID: 414722703}
   - component: {fileID: 414722702}
+  - component: {fileID: 8200000000000012006}
+  - component: {fileID: 8200000000000012007}
   m_Layer: 5
   m_Name: Interaction prompt
   m_TagString: Untagged
@@ -6225,15 +6223,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 64650addc4a5c2e42a0c626dbe31898f, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -6474,14 +6472,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b382efece145dcf40a362ce2264b4798, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -6554,6 +6552,8 @@ GameObject:
   - component: {fileID: 438957959}
   - component: {fileID: 438957961}
   - component: {fileID: 438957960}
+  - component: {fileID: 8200000000000012000}
+  - component: {fileID: 8200000000000012001}
   m_Layer: 5
   m_Name: Character details
   m_TagString: Untagged
@@ -6594,7 +6594,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.06666667, g: 0.047058824, b: 0.078431375, a: 1}
+  m_Color: {r: 0.01960784, g: 0.01960784, b: 0.01960784, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -6738,21 +6738,21 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 448213802}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 0}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -6809,8 +6809,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uC624\uB798\uB41C \uBB18\uBE44"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -7040,15 +7040,15 @@ MonoBehaviour:
       m_Calls: []
   m_text: PARTY
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.8901961, g: 0.7294118, b: 0.5019608, a: 1}
+  m_fontColor: {r: 0.82, g: 0.80, b: 0.76, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -7181,9 +7181,9 @@ MonoBehaviour:
   m_Transition: 1
   m_Colors:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 1, g: 0.78, b: 0.52, a: 1}
-    m_PressedColor: {r: 0.82, g: 0.66, b: 0.56, a: 1}
-    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 1, g: 1, b: 1, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -7216,14 +7216,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.25, g: 0.17, b: 0.23, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -7384,15 +7384,15 @@ MonoBehaviour:
       m_Calls: []
   m_text: HP
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.8901961, g: 0.7294118, b: 0.5019608, a: 1}
+  m_fontColor: {r: 0.82, g: 0.80, b: 0.76, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -7599,8 +7599,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uAE30\uBCF8 \uACF5\uACA9 \uD53C\uD574 2\uBC30"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -7785,8 +7785,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: P   CLOSE
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -7872,6 +7872,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 720359093}
+  - component: {fileID: 8200000000000012002}
+  - component: {fileID: 8200000000000012003}
   m_Layer: 5
   m_Name: Party popup
   m_TagString: Untagged
@@ -7946,7 +7948,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 720857641}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
@@ -7959,7 +7961,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 68ee4bbd0420a014dbf0537f58c49f7a, type: 3}
+  m_Sprite: {fileID: 0}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -8036,8 +8038,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: W
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -8177,9 +8179,9 @@ MonoBehaviour:
   m_Transition: 1
   m_Colors:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 1, g: 0.78, b: 0.52, a: 1}
-    m_PressedColor: {r: 0.82, g: 0.66, b: 0.56, a: 1}
-    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 1, g: 1, b: 1, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -8212,14 +8214,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.25, g: 0.17, b: 0.23, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -8277,8 +8279,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uC544\uC9C1 \uD68D\uB4DD\uD558\uC9C0 \uC54A\uC74C"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -8425,14 +8427,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b382efece145dcf40a362ce2264b4798, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -8513,9 +8515,9 @@ MonoBehaviour:
   m_Transition: 1
   m_Colors:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 1, g: 0.78, b: 0.52, a: 1}
-    m_PressedColor: {r: 0.82, g: 0.66, b: 0.56, a: 1}
-    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 1, g: 1, b: 1, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -8548,14 +8550,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.25, g: 0.17, b: 0.23, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -8790,8 +8792,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: David
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -9380,15 +9382,15 @@ MonoBehaviour:
       m_Calls: []
   m_text: ATTACK
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.8901961, g: 0.7294118, b: 0.5019608, a: 1}
+  m_fontColor: {r: 0.82, g: 0.80, b: 0.76, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -9573,9 +9575,9 @@ MonoBehaviour:
   m_Transition: 1
   m_Colors:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 1, g: 0.78, b: 0.52, a: 1}
-    m_PressedColor: {r: 0.82, g: 0.66, b: 0.56, a: 1}
-    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 1, g: 1, b: 1, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -9608,14 +9610,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.25, g: 0.17, b: 0.23, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -9673,8 +9675,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uC7A5\uCC29"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -9900,14 +9902,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.06666667, g: 0.047058824, b: 0.078431375, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 8c3de2cae86f901f05aceb298de7f079, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -9944,10 +9946,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FieldDialogueTarget
   displayName: "\uC624\uB798\uB41C \uAD00"
   interactionDistance: 3.2
-  lines:
-  - "\uAD00 \uB69C\uAED1 \uC548\uCABD\uC5D0 \uBC88\uAC1C\uB97C \uB2EE\uC740 \uBB38\uC591\uC774 \uC0C8\uACA8\uC838 \uC788\uB2E4."
-  dialogueCsv: {fileID: 0}
-  dialogueId: 
+  lines: []
+  dialogueCsv: {fileID: 4900000, guid: 1f44f85a8497407ca3b47d1eb26136bc, type: 3}
+  dialogueId: cemetery_coffin
   rewardRune: 2
   runeGlow: {fileID: 314216160}
   restoresPartyHP: 0
@@ -9991,8 +9992,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -10099,6 +10100,8 @@ GameObject:
   - component: {fileID: 973528045}
   - component: {fileID: 973528047}
   - component: {fileID: 973528046}
+  - component: {fileID: 8200000000000012008}
+  - component: {fileID: 8200000000000012009}
   m_Layer: 5
   m_Name: Dialogue panel
   m_TagString: Untagged
@@ -10221,10 +10224,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: E
+  m_text: F
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -10360,8 +10363,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uBE44\uC5B4 \uC788\uC74C"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -10573,8 +10576,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uB4F1\uB85D\uB41C \uC2A4\uD0AC \uC5C6\uC74C"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -10785,8 +10788,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: RUNES
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -10965,9 +10968,9 @@ MonoBehaviour:
   m_Transition: 1
   m_Colors:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 1, g: 0.78, b: 0.52, a: 1}
-    m_PressedColor: {r: 0.82, g: 0.66, b: 0.56, a: 1}
-    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 1, g: 1, b: 1, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -11000,14 +11003,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.25, g: 0.17, b: 0.23, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -11165,8 +11168,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 82dc7be3c269a1f41acc7994b127a8fd, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 8c3de2cae86f901f05aceb298de7f079, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -11315,8 +11318,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -11520,14 +11523,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b382efece145dcf40a362ce2264b4798, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -11591,21 +11594,21 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1120242902}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 0}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -11673,14 +11676,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b382efece145dcf40a362ce2264b4798, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -11753,15 +11756,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 64650addc4a5c2e42a0c626dbe31898f, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -11828,7 +11831,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1179021226}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
@@ -11841,8 +11844,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 64650addc4a5c2e42a0c626dbe31898f, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 0}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 0
   m_FillMethod: 4
@@ -12153,8 +12156,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: Teres
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -12371,8 +12374,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 5
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -12496,15 +12499,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 82dc7be3c269a1f41acc7994b127a8fd, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -12580,8 +12583,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: E
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -12716,15 +12719,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -12762,10 +12765,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.8392157, g: 0.8039216, b: 0.7647059, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
-    m_PressedColor: {r: 0.72156864, g: 0.57254905, b: 0.46666667, a: 1}
-    m_SelectedColor: {r: 1, g: 0.92941177, b: 0.83137256, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.4509804, g: 0.42352942, b: 0.40392157, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -12844,8 +12847,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: E
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -12974,15 +12977,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -13020,10 +13023,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.8392157, g: 0.8039216, b: 0.7647059, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
-    m_PressedColor: {r: 0.72156864, g: 0.57254905, b: 0.46666667, a: 1}
-    m_SelectedColor: {r: 1, g: 0.92941177, b: 0.83137256, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.4509804, g: 0.42352942, b: 0.40392157, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -13192,8 +13195,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: David F. Bilen
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -13322,15 +13325,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -13368,10 +13371,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.8392157, g: 0.8039216, b: 0.7647059, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
-    m_PressedColor: {r: 0.72156864, g: 0.57254905, b: 0.46666667, a: 1}
-    m_SelectedColor: {r: 1, g: 0.92941177, b: 0.83137256, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.4509804, g: 0.42352942, b: 0.40392157, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -13450,8 +13453,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 2 PAGE
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -13580,15 +13583,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -13626,10 +13629,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.8392157, g: 0.8039216, b: 0.7647059, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
-    m_PressedColor: {r: 0.72156864, g: 0.57254905, b: 0.46666667, a: 1}
-    m_SelectedColor: {r: 1, g: 0.92941177, b: 0.83137256, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.4509804, g: 0.42352942, b: 0.40392157, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -13716,8 +13719,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 1 / 3
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -13853,8 +13856,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -13982,8 +13985,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 1 PAGE
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -14300,15 +14303,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -14346,10 +14349,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.8392157, g: 0.8039216, b: 0.7647059, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
-    m_PressedColor: {r: 0.72156864, g: 0.57254905, b: 0.46666667, a: 1}
-    m_SelectedColor: {r: 1, g: 0.92941177, b: 0.83137256, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.4509804, g: 0.42352942, b: 0.40392157, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -14601,14 +14604,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.07450981, g: 0.05490196, b: 0.09803922, a: 0.972549}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -14949,8 +14952,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: Q
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -15067,8 +15070,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uC544\uC9C1 \uD68D\uB4DD\uD558\uC9C0 \uC54A\uC74C"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -15371,8 +15374,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uBE44\uC5B4 \uC788\uC74C"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -15587,14 +15590,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b382efece145dcf40a362ce2264b4798, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -15671,15 +15674,15 @@ MonoBehaviour:
       m_Calls: []
   m_text: DEFENSE
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.8901961, g: 0.7294118, b: 0.5019608, a: 1}
+  m_fontColor: {r: 0.82, g: 0.80, b: 0.76, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -15803,15 +15806,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 5e9f9bb52ce6bf64e8c4dfb9cdd8ce07, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -15849,10 +15852,10 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 0.8392157, g: 0.8039216, b: 0.7647059, a: 1}
+    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
-    m_PressedColor: {r: 0.72156864, g: 0.57254905, b: 0.46666667, a: 1}
-    m_SelectedColor: {r: 1, g: 0.92941177, b: 0.83137256, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 0.4509804, g: 0.42352942, b: 0.40392157, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -15924,14 +15927,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 2019927644, guid: ff705c0eeb9dc1d489f89b4c4b2e9351, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -16005,14 +16008,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b382efece145dcf40a362ce2264b4798, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -16164,8 +16167,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uBC18\uACA9\uC758 \uB8EC"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -16326,7 +16329,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1620030770}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
@@ -16339,8 +16342,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 64650addc4a5c2e42a0c626dbe31898f, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 0}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 0
   m_FillMethod: 4
@@ -16606,8 +16609,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: Q
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -16877,8 +16880,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 100 / 100
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -17006,8 +17009,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: W
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -17151,8 +17154,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: David
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -17271,7 +17274,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.43529412, g: 0.32941177, b: 0.28235295, a: 1}
+  m_Color: {r: 0.43, g: 0.43, b: 0.43, a: 0.63}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -17383,10 +17386,10 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\uB2E4\uC74C"
+  m_text: "F  \uB2E4\uC74C"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -17507,14 +17510,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 2019927644, guid: ff705c0eeb9dc1d489f89b4c4b2e9351, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -17585,15 +17588,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 64650addc4a5c2e42a0c626dbe31898f, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -17723,6 +17726,8 @@ GameObject:
   - component: {fileID: 1719971209}
   - component: {fileID: 1719971211}
   - component: {fileID: 1719971210}
+  - component: {fileID: 8200000000000012004}
+  - component: {fileID: 8200000000000012005}
   m_Layer: 5
   m_Name: Rune pickup notice
   m_TagString: Untagged
@@ -17765,15 +17770,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 82dc7be3c269a1f41acc7994b127a8fd, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -20178,8 +20183,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uBE44\uC5B4 \uC788\uC74C"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -20306,7 +20311,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.43529412, g: 0.32941177, b: 0.28235295, a: 1}
+  m_Color: {r: 0.43, g: 0.43, b: 0.43, a: 0.63}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -20390,8 +20395,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uBE44\uC5B4 \uC788\uC74C"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -20754,8 +20759,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uBC18\uACA9 \uD53C\uD574 2\uBC30"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -20891,8 +20896,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: SKILLS
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -23335,8 +23340,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uBE44\uC5B4 \uC788\uC74C"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -23555,8 +23560,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 15
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -26154,7 +26159,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.40392157, g: 0.30588236, b: 0.25882354, a: 1}
+  m_Color: {r: 0.43, g: 0.43, b: 0.43, a: 0.63}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -26238,8 +26243,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uD574\uC81C"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: -1809654702836072461, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -26375,8 +26380,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uBC18\uACA9\uC758 \uB8EC \uD68D\uB4DD"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -26547,9 +26552,9 @@ MonoBehaviour:
   m_Transition: 1
   m_Colors:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 1, g: 0.78, b: 0.52, a: 1}
-    m_PressedColor: {r: 0.82, g: 0.66, b: 0.56, a: 1}
-    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
+    m_HighlightedColor: {r: 1, g: 1, b: 1, a: 1}
+    m_PressedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+    m_SelectedColor: {r: 0.94, g: 0.94, b: 0.94, a: 1}
     m_DisabledColor: {r: 1, g: 1, b: 1, a: 1}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
@@ -26582,14 +26587,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.25, g: 0.17, b: 0.23, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -26730,7 +26735,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1993771133}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name: 
@@ -26743,8 +26748,8 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 64650addc4a5c2e42a0c626dbe31898f, type: 3}
-  m_Type: 1
+  m_Sprite: {fileID: 0}
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 0
   m_FillMethod: 4
@@ -26812,14 +26817,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b382efece145dcf40a362ce2264b4798, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -26952,8 +26957,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: "\uC7A5\uCC29"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 0e88e924272164b40a78d4800d2da660, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 3e7dc86211eb74842aa037f9d8edd9dd, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -27174,14 +27179,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.07450981, g: 0.05490196, b: 0.09803922, a: 0.972549}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -27329,14 +27334,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.66, g: 0.66, b: 0.66, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b382efece145dcf40a362ce2264b4798, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 2e4fb616ea0e646d4c0b11d4071e3bd8, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -27484,8 +27489,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: David
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
-  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 984859d9625a5694682528a7e6712da4, type: 2}
+  m_sharedMaterial: {fileID: -5310270865152900690, guid: 984859d9625a5694682528a7e6712da4, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -27581,6 +27586,411 @@ RectTransform:
   m_AnchoredPosition: {x: 86, y: -22}
   m_SizeDelta: {x: 132, y: 46}
   m_Pivot: {x: 0, y: 1}
+--- !u!225 &8200000000000012000
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 438957958}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!114 &8200000000000012001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 438957958}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66472c68a25d48d48e9315943097a438, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::UIPanelTransition
+  showEffects:
+  - kind: 0
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.32
+    ease: 9
+    amount: 0
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 2
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.32
+    ease: 9
+    amount: 0
+    offset: {x: 0, y: -13}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 3
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.32
+    ease: 9
+    amount: 0.982
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  hideEffects:
+  - kind: 1
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.21
+    ease: 8
+    amount: 0
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 2
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.21
+    ease: 8
+    amount: 0
+    offset: {x: 0, y: -13}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 3
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.21
+    ease: 8
+    amount: 0.982
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  emphasisEffects: []
+--- !u!225 &8200000000000012002
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 720359092}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!114 &8200000000000012003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 720359092}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66472c68a25d48d48e9315943097a438, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::UIPanelTransition
+  showEffects:
+  - kind: 0
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.23
+    ease: 9
+    amount: 0
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 2
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.23
+    ease: 9
+    amount: 0
+    offset: {x: -20, y: -5}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 3
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.23
+    ease: 9
+    amount: 0.98
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  hideEffects:
+  - kind: 1
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.18
+    ease: 8
+    amount: 0
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 2
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.18
+    ease: 8
+    amount: 0
+    offset: {x: -20, y: -5}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 3
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.18
+    ease: 8
+    amount: 0.98
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  emphasisEffects: []
+--- !u!225 &8200000000000012004
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1719971208}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!114 &8200000000000012005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1719971208}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66472c68a25d48d48e9315943097a438, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::UIPanelTransition
+  showEffects:
+  - kind: 0
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.25
+    ease: 9
+    amount: 0
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 2
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.25
+    ease: 9
+    amount: 0
+    offset: {x: 0, y: -14}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 3
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.25
+    ease: 9
+    amount: 0.98
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  hideEffects:
+  - kind: 1
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.19
+    ease: 8
+    amount: 0
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 2
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.19
+    ease: 8
+    amount: 0
+    offset: {x: 0, y: -14}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 3
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.19
+    ease: 8
+    amount: 0.98
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  emphasisEffects:
+  - kind: 5
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.24
+    ease: 4
+    amount: 1.045
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 4
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.30
+    ease: 4
+    amount: 0.82
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+--- !u!225 &8200000000000012006
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 414722700}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!114 &8200000000000012007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 414722700}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66472c68a25d48d48e9315943097a438, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::UIPanelTransition
+  showEffects:
+  - kind: 0
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.17
+    ease: 9
+    amount: 0
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 2
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.17
+    ease: 9
+    amount: 0
+    offset: {x: 0, y: -7}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  hideEffects:
+  - kind: 1
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.12
+    ease: 8
+    amount: 0
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 2
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.12
+    ease: 8
+    amount: 0
+    offset: {x: 0, y: -7}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  emphasisEffects: []
+--- !u!225 &8200000000000012008
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 973528044}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
+--- !u!114 &8200000000000012009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 973528044}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 66472c68a25d48d48e9315943097a438, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::UIPanelTransition
+  showEffects:
+  - kind: 0
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.25
+    ease: 9
+    amount: 0
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 2
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.25
+    ease: 9
+    amount: 0
+    offset: {x: 0, y: -15}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 3
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.25
+    ease: 9
+    amount: 0.987
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  hideEffects:
+  - kind: 1
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.18
+    ease: 8
+    amount: 0
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 2
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.18
+    ease: 8
+    amount: 0
+    offset: {x: 0, y: -15}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  - kind: 3
+    target: {fileID: 0}
+    delay: 0
+    duration: 0.18
+    ease: 8
+    amount: 0.987
+    offset: {x: 0, y: 0}
+    repeats: 1
+    color: {r: 1, g: 0.83, b: 0.64, a: 1}
+  emphasisEffects: []
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

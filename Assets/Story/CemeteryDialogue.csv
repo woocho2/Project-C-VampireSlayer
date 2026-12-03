@@ -1,0 +1,5 @@
+dialogue_id,line_order,speaker,text
+cemetery_coffin,1,오래된 관,"관 뚜껑에 무언가가 깊게 할퀸 자국이 나 있다."
+cemetery_coffin,2,오래된 관,"묘지 한쪽에는 죽은 지 얼마 안 된 시신들이 쌓여 있다."
+cemetery_gravestone,1,오래된 묘비,"묘비에는 마을을 지키다 쓰러진 파수꾼의 이름이 새겨져 있다."
+cemetery_gravestone,2,오래된 묘비,"그 아래에 짧은 글귀가 남아 있다. 「칼을 받아낸 뒤, 빈틈을 노려라.」"

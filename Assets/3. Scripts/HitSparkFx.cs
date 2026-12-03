@@ -59,6 +59,57 @@ public static class HitSparkFx
                minLife: 0.2f, maxLife: 0.4f, size: 0.014f * view);
     }
 
+    internal static GameObject CreateEnergyBall(Vector3 point, Color color, float size)
+    {
+        if (!EnsureMaterials()) return null;
+        ParticleSystem ball = Create("Teres Energy Ball", point, Shape.Glow);
+        var main = ball.main;
+        main.startLifetime = 1.5f;
+        main.startSize = size;
+        main.startColor = color;
+        main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        Emit(ball, 1);
+        return ball.gameObject;
+    }
+
+    internal static void MagicCharge(Vector3 point, Transform hand, Color color, float duration)
+    {
+        if (!EnsureMaterials()) return;
+        Burst(point, Shape.Glow, color, 0.86f, duration, 0f, GrowCurve, hand);
+        Burst(point, Shape.Star, color, 0.58f, duration, 40f, GrowCurve, hand);
+    }
+
+    internal static void MagicRelease(Vector3 point, Color color, float scale)
+    {
+        if (!EnsureMaterials()) return;
+        Burst(point, Shape.Star, color, 0.5f * scale, 0.14f, 28f, PopCurve);
+        Sparks(point, color, 8, 1f, 2.6f, 0.14f, 0.27f, 0.073f * scale);
+    }
+
+    internal static void LightningDischarge(Vector3 point, Color color, float strength)
+    {
+        if (!TryGetCamera(out Camera cam) || !EnsureMaterials()) return;
+        Vector3 p = Front(cam, point);
+        float view = ViewHeight(cam, p) * strength;
+        Burst(p, Shape.Glow, color, 0.22f * view, 0.13f, 0f, PopCurve);
+        Burst(p, Shape.Star, Color.white, 0.2f * view, 0.15f, 32f, PopCurve);
+        Sparks(p, color, 18, 0.95f * view, 2.3f * view, 0.13f, 0.3f, 0.011f * view);
+    }
+
+    internal static void MagicImpact(Vector3 point, Color color, float scale, bool spell = false)
+    {
+        if (!TryGetCamera(out Camera cam) || !EnsureMaterials()) return;
+        Vector3 p = Front(cam, point);
+        float view = ViewHeight(cam, p) * scale;
+        Burst(p, Shape.Glow, color, 0.1f * view, 0.19f, 0f, PopCurve);
+        Sparks(p, color, spell ? 20 : 10, 0.6f * view, 1.35f * view, 0.14f, 0.34f, 0.01f * view);
+        if (spell)
+        {
+            Burst(p, Shape.Star, color, 0.14f * view, 0.22f, 24f, PopCurve);
+            Burst(p, Shape.Ring, color, 0.17f * view, 0.3f, 0f, GrowCurve);
+        }
+    }
+
     /// <summary>카메라에서 p까지의 거리에서 화면 세로가 담는 월드 높이(m)</summary>
     internal static float ViewHeight(Camera cam, Vector3 p)
     {
@@ -67,7 +118,7 @@ public static class HitSparkFx
     }
 
     /// <summary>제자리에서 한 번 터지는 빛 (섬광·십자 빛·충격 고리)</summary>
-    private static void Burst(Vector3 p, Shape shape, Color color, float size, float life, float angle, AnimationCurve sizeCurve)
+    private static void Burst(Vector3 p, Shape shape, Color color, float size, float life, float angle, AnimationCurve sizeCurve, Transform anchor = null)
     {
         ParticleSystem ps = Create("HitFx_" + shape, p, shape);
         ParticleSystem.MainModule main = ps.main;
@@ -75,6 +126,11 @@ public static class HitSparkFx
         main.startSize = size;
         main.startRotation = angle * Mathf.Deg2Rad;
         main.startColor = color;
+        if (anchor != null)
+        {
+            ps.transform.SetParent(anchor, true);
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        }
 
         ParticleSystem.SizeOverLifetimeModule sizeOverLife = ps.sizeOverLifetime;
         sizeOverLife.enabled = true;

@@ -6,6 +6,7 @@ public enum DamageSource
     Attack,      // 아군 일반 공격
     Skill,       // 아군 스킬
     Counter,     // 패링 반격·협공
+    FreeAim,     // 자유 조준 사격
     EnemyAttack  // 적의 공격
 }
 
@@ -24,7 +25,7 @@ public static class BattleDamage
         return RuneEffects.Apply(attacker, source, damage);
     }
 
-    internal static int BaseDamage(int power, float multiplier) => Mathf.Max(1, Mathf.RoundToInt(power * multiplier));
+    internal static int BaseDamage(float power, float multiplier) => Mathf.Max(1, Mathf.RoundToInt(power * multiplier));
 
     public static int Incoming(UnitController defender, int damage)
     {

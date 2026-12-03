@@ -9,7 +9,7 @@ using UnityEngine.InputSystem;
 /// 전투에서 아군 한 명의 행동을 처리합니다. (아군 스테이션에 UnitController와 함께 붙어 있음)
 ///  - 내 턴: 공격(F / 공격 버튼) → 몬스터를 보고 → 돌진 → 베기(타격 순간 데미지·히트스톱·몬스터 밀림) → 자세를 거두고 복귀
 ///          한 동작이 끝나면 바로 다음 동작으로 이어지도록 코드로 진행합니다. (예전 PlayerAttack 타임라인은 useAttackTimeline으로 켤 수 있음)
-///          스킬 선택(E → Q·W·E, Tab으로 페이지 전환) → AP 소모 → 돌진 → 스킬 모션 → 타격 → 복귀
+///          스킬 선택(E → Q·W·E, R로 페이지 전환) → AP 소모 → 돌진 → 스킬 모션 → 타격 → 복귀
 ///          스킬의 비용·배율·모션은 캐릭터 데이터(PlayerDataSO.battleSkills)에 있어, 어느 스테이션에 서든 같습니다.
 ///  - 적 턴: 패링(E / 패링 버튼), 회피(Q / 회피 버튼) 입력을 받아 적의 타격 순간에 판정
 ///
@@ -22,8 +22,11 @@ public class PlayerBattleController : MonoBehaviour
 {
     private UnitController m_unitPlayer;
     private UnitController m_unitEnemy;
+    private BattleFreeAimController m_freeAim;
+    private BattleDefenseMotion m_defenseMotion;
     private System.Action turnFinishedCallback;
     private bool isMyTurn = false;
+    private bool m_waitFreeAimRelease = false;
     private BattleSkillTimingUI activeSkillTiming;
 
     [Header("방어 판정 (현실 시간/초)")]
@@ -60,19 +63,27 @@ public class PlayerBattleController : MonoBehaviour
     private const float MinimumSkillDistance = 0.8f;
     private static readonly int DavidSkillDashState = Animator.StringToHash("Base Layer.David@SkillDash");
     private static readonly int DavidCombatIdleState = Animator.StringToHash("Base Layer.David@CombatIdle");
+    private static readonly int TeresAttack1State = Animator.StringToHash("Base Layer.Teres@Attack1");
+    private static readonly int TeresAttack2State = Animator.StringToHash("Base Layer.Teres@Attack2");
 
     private float m_parryPressTime = float.NegativeInfinity;
     private float m_dodgePressTime = float.NegativeInfinity;
     private float m_inputLockedUntil = float.NegativeInfinity;
     private bool isDefendingMode = false;
+    private Transform m_defendAttacker;
+    private bool m_defendPartyWide;
 
     private void Awake()
     {
         m_unitPlayer = GetComponent<UnitController>();
+        m_freeAim = GetComponent<BattleFreeAimController>() ?? gameObject.AddComponent<BattleFreeAimController>();
+        m_defenseMotion = GetComponent<BattleDefenseMotion>() ?? gameObject.AddComponent<BattleDefenseMotion>();
     }
 
     private void OnDisable()
     {
+        m_freeAim?.ForceCancel();
+        m_defenseMotion?.ResetImmediately();
         if (isMyTurn && BattleUIManager.Instance != null) BattleUIManager.Instance.ClosePlayerCommands();
         isMyTurn = false;
         if (activeSkillTiming != null) activeSkillTiming.Cancel();
@@ -85,6 +96,7 @@ public class PlayerBattleController : MonoBehaviour
     /// <summary>BattleManager가 이 유닛의 차례에 호출합니다. 행동 패널을 열고 버튼을 이 유닛에 연결합니다.</summary>
     public void StartTurn(UnitController enemy, System.Action onTurnFinished)
     {
+        m_defenseMotion?.ResetImmediately();
         m_unitEnemy = enemy;
         turnFinishedCallback = onTurnFinished;
         isMyTurn = true;
@@ -160,14 +172,18 @@ public class PlayerBattleController : MonoBehaviour
         bool useAnimatorState = clip != null && anim != null && skillState != 0 &&
             anim.HasState(0, skillState) && anim.HasState(0, DavidCombatIdleState);
 
-        if (!useAnimatorState) yield return FaceAndDash($"{skill.displayName}!");
+        if (!useAnimatorState)
+        {
+            if (skill.delivery == BattleSkillDelivery.Melee) yield return FaceAndDash($"{skill.displayName}!", stopDistance: attackReach + skill.extraApproachDistance);
+            else yield return FaceTarget($"{skill.displayName}!");
+        }
 
         var ui = BattleUIManager.Instance;
         var timing = ui != null ? ui.SkillTiming : null;
         if (timing != null)
         {
             activeSkillTiming = timing;
-            yield return timing.Play();
+            yield return timing.Play(skill);
             activeSkillTiming = null;
             if (timing != null && timing.Succeeded)
                 damage = Mathf.RoundToInt(damage * PerfectSkillDamageMultiplier);
@@ -179,7 +195,7 @@ public class PlayerBattleController : MonoBehaviour
             float approachReach = skill.advanceOverClip is { length: > 0 }
                 ? MovingSkillHitDistance + Mathf.Max(0f, skill.advanceOverClip.Evaluate(Mathf.Clamp01(hitPoints[0])))
                 : attackReach;
-            yield return FaceAndDash($"{skill.displayName}!", anim, approachReach);
+            yield return FaceAndDash($"{skill.displayName}!", anim, approachReach + skill.extraApproachDistance);
             float previousSpeed = anim.speed;
             anim.speed = skillAnimSpeed;
             anim.CrossFadeInFixedTime(skillState, SkillBlendTime, 0, 0f);
@@ -212,15 +228,14 @@ public class PlayerBattleController : MonoBehaviour
                 anim.SetTrigger("DoAttack");
             }
             yield return new WaitForSeconds(attackHitDelay / attackAnimSpeed);
-            yield return StartCoroutine(HitEnemy(damage, strong: skill.strongHit));
+            yield return ResolveSkillHit(skill, damage, finalHit: true);
             yield return new WaitForSeconds(attackRecoverTime / attackAnimSpeed * 0.6f);
             if (anim != null) anim.speed = prevSpeed;
         }
 
         yield return StartCoroutine(ReturnHome(home, homeRotation));
 
-        if (BattleCameraManager.Instance != null) BattleCameraManager.Instance.ResetToMainView();
-        yield return new WaitForSeconds(0.3f);
+        yield return new WaitForSeconds(0.15f);
         EndTurn();
     }
 
@@ -235,6 +250,8 @@ public class PlayerBattleController : MonoBehaviour
         float maxAdvance = Mathf.Max(0f, targetDistance - MinimumSkillDistance);
         float startTime = Time.time;
         float recoveryPoint = Mathf.Lerp(Mathf.Clamp01(hitPoints[^1]), 1f, 0.85f);
+        bool pendingCharge = skill.delivery != BattleSkillDelivery.Melee;
+        float chargeStart = Mathf.Max(0f, Mathf.Clamp01(hitPoints[0]) - 0.2f);
 
         // 타이밍 보너스까지 계산된 최종 피해를 나눠, 홀수 피해도 합계가 달라지지 않게 합니다.
         int damagePerHit = totalDamage / hitPoints.Length;
@@ -250,12 +267,20 @@ public class PlayerBattleController : MonoBehaviour
             if (yaw is { length: > 0 })
                 transform.rotation = startRotation * Quaternion.AngleAxis(yaw.Evaluate(progress), Vector3.up);
 
+            if (pendingCharge && progress >= chargeStart)
+            {
+                pendingCharge = false;
+                var hand = GetCastHand(GetComponentInChildren<Animator>(), HumanBodyBones.RightHand);
+                float chargeDuration = Mathf.Max(0.12f, duration * (Mathf.Clamp01(hitPoints[0]) - chargeStart));
+                BattleMagicFx.Charge(GetCastOrigin(hand), hand, m_unitEnemy.transform, skill.delivery, chargeDuration);
+            }
+
             while (nextHit < hitPoints.Length && progress >= Mathf.Clamp01(hitPoints[nextHit]))
             {
                 int damage = damagePerHit + (nextHit >= hitPoints.Length - remainder ? 1 : 0);
                 bool finalHit = ++nextHit == hitPoints.Length;
                 if (damage > 0)
-                    yield return HitEnemy(damage, strong: skill.strongHit && finalHit, lightImpact: !finalHit);
+                    yield return ResolveSkillHit(skill, damage, finalHit);
             }
 
             if (progress < recoveryPoint) yield return null;
@@ -266,15 +291,113 @@ public class PlayerBattleController : MonoBehaviour
     /// <summary>공격(흐름 또는 타임라인) → AP 획득 → 턴 종료</summary>
     private IEnumerator AttackRoutine()
     {
-        if (useAttackTimeline) yield return StartCoroutine(TimelineAttack());
+        if (m_unitPlayer.PlayerData?.twinEnergyBolts == true) yield return TwinEnergyAttack();
+        else if (useAttackTimeline) yield return StartCoroutine(TimelineAttack());
         else yield return StartCoroutine(FlowAttack());
 
         // 일반 공격으로 AP를 모아 스킬을 쓰는 구조
         if (m_unitPlayer.PlayerData != null) m_unitPlayer.GainAP(m_unitPlayer.PlayerData.apGainOnAttack);
 
-        if (BattleCameraManager.Instance != null) BattleCameraManager.Instance.ResetToMainView();
-        yield return new WaitForSeconds(0.3f);
+        yield return new WaitForSeconds(0.15f);
         EndTurn();
+    }
+
+    private IEnumerator TwinEnergyAttack()
+    {
+        Quaternion homeRotation = transform.rotation;
+        yield return FaceTarget("공격!");
+
+        Animator anim = GetComponentInChildren<Animator>();
+        float previousSpeed = anim != null ? anim.speed : 1f;
+        if (anim != null)
+        {
+            anim.speed = attackAnimSpeed;
+            anim.SetTrigger("DoAttack");
+        }
+
+        int damage = BattleDamage.Outgoing(m_unitPlayer, 1f, DamageSource.Attack);
+        int firstDamage = (damage + 1) / 2;
+        yield return WaitForRelease(anim, TeresAttack1State, 0.4f);
+        Coroutine first = StartCoroutine(FireEnergyBall(anim, HumanBodyBones.RightHand, firstDamage));
+        yield return WaitForRelease(anim, TeresAttack2State, 0.4f);
+        Coroutine second = StartCoroutine(FireEnergyBall(anim, HumanBodyBones.LeftHand, damage - firstDamage));
+        yield return first;
+        yield return second;
+
+        if (anim != null) anim.speed = previousSpeed;
+        yield return transform.DORotateQuaternion(GetHomeFacingRotation(transform.position, homeRotation), attackReturnTime).WaitForCompletion();
+    }
+
+    private static IEnumerator WaitForRelease(Animator anim, int stateHash, float releasePoint)
+    {
+        if (anim == null || !anim.HasState(0, stateHash)) yield break;
+        float deadline = Time.time + 2f;
+        while (anim != null && Time.time < deadline)
+        {
+            var state = anim.GetCurrentAnimatorStateInfo(0);
+            if (state.fullPathHash == stateHash && state.normalizedTime >= releasePoint) yield break;
+            if (anim.IsInTransition(0))
+            {
+                var next = anim.GetNextAnimatorStateInfo(0);
+                if (next.fullPathHash == stateHash && next.normalizedTime >= releasePoint) yield break;
+            }
+            yield return null;
+        }
+    }
+
+    private IEnumerator FireEnergyBall(Animator anim, HumanBodyBones hand, int damage)
+    {
+        UnitController target = m_unitEnemy;
+        if (target == null) yield break;
+        yield return BattleMagicFx.Fly(GetCastOrigin(GetCastHand(anim, hand)), target.transform, null);
+        ApplyMagicDamage(target, damage, Color.white, 0.7f);
+    }
+
+    private static Transform GetCastHand(Animator anim, HumanBodyBones hand) =>
+        anim != null && anim.isHuman ? anim.GetBoneTransform(hand) : null;
+
+    private Vector3 GetCastOrigin(Transform hand)
+    {
+        Vector3 origin = hand != null ? hand.position : transform.position + Vector3.up * 1.2f;
+        return origin + transform.forward * 0.15f;
+    }
+
+    private IEnumerator ResolveSkillHit(BattleSkill skill, int damage, bool finalHit)
+    {
+        if (skill.delivery == BattleSkillDelivery.Melee)
+        {
+            yield return HitEnemy(damage, skill.strongHit && finalHit, !finalHit);
+            yield break;
+        }
+
+        UnitController target = m_unitEnemy;
+        if (target == null || target.currentHP <= 0) yield break;
+        if (skill.delivery == BattleSkillDelivery.Fireball)
+        {
+            Animator anim = GetComponentInChildren<Animator>();
+            yield return BattleMagicFx.Fly(GetCastOrigin(GetCastHand(anim, HumanBodyBones.RightHand)), target.transform, skill.projectilePrefab);
+            if (target == null || target.currentHP <= 0) yield break;
+            BattleMagicFx.FireImpact(target.transform);
+            if (ApplyMagicDamage(target, damage, BattleMagicFx.FireColor, 1.25f, spell: true))
+                target.ApplyBurn(Mathf.Max(1, Mathf.RoundToInt(damage * 0.25f)), 3);
+        }
+        else if (skill.delivery == BattleSkillDelivery.Lightning)
+        {
+            BattleMagicFx.StrikeLightning(target.transform);
+            if (ApplyMagicDamage(target, damage, BattleMagicFx.LightningColor, 1.6f))
+            {
+                target.ApplyShock();
+                BattleManager.Instance?.RefreshTurnOrder();
+            }
+        }
+    }
+
+    private static bool ApplyMagicDamage(UnitController target, int damage, Color color, float scale, bool spell = false)
+    {
+        if (target == null || target.currentHP <= 0) return false;
+        HitSparkFx.MagicImpact(BattleMagicFx.ImpactPoint(target.transform), color, scale, spell);
+        BattleCameraManager.Instance?.Shake(0.09f * scale, 0.22f);
+        return damage > 0 && !target.TakeDamage(damage);
     }
 
     /// <summary>
@@ -312,8 +435,7 @@ public class PlayerBattleController : MonoBehaviour
     // ==========================================
     // 공격·스킬 공용 단계
     // ==========================================
-    /// <summary>짧은 안내 문구(동작을 막지 않음) → 몬스터 쪽으로 몸을 돌림 → 앞까지 돌진 (처음에 빠르고 도착할 때 감속)</summary>
-    private IEnumerator FaceAndDash(string notice, Animator dashAnimator = null, float? stopDistance = null)
+    private IEnumerator FaceTarget(string notice)
     {
         if (BattleUIManager.Instance != null)
         {
@@ -321,13 +443,22 @@ public class PlayerBattleController : MonoBehaviour
             StartCoroutine(HideNotificationAfter(0.6f));
         }
 
+        Vector3 toEnemy = m_unitEnemy.transform.position - transform.position;
+        toEnemy.y = 0f;
+        if (toEnemy.sqrMagnitude > 0.0001f)
+            transform.DORotateQuaternion(Quaternion.LookRotation(toEnemy), attackStartDelay);
+        yield return new WaitForSeconds(attackStartDelay);
+    }
+
+    /// <summary>적을 보고, 스킬이나 기본 공격에 맞는 거리까지 접근합니다.</summary>
+    private IEnumerator FaceAndDash(string notice, Animator dashAnimator = null, float? stopDistance = null)
+    {
+        yield return FaceTarget(notice);
+
         Transform p = transform;
         Transform enemy = m_unitEnemy.transform;
         Vector3 toEnemy = enemy.position - p.position;
         toEnemy.y = 0f;
-        if (toEnemy.sqrMagnitude > 0.0001f) p.DORotateQuaternion(Quaternion.LookRotation(toEnemy), attackStartDelay);
-        yield return new WaitForSeconds(attackStartDelay);
-
         float approachReach = stopDistance ?? attackReach;
         if (toEnemy.magnitude > approachReach)
         {
@@ -359,6 +490,7 @@ public class PlayerBattleController : MonoBehaviour
 
         if (strong)
         {
+            BattleCameraManager.Instance?.PulseFov(-3.8f, 0.28f);
             Vector3 hitPoint = enemy.position + Vector3.up * 1.2f;
             SpaceWarpEffect.Ripple(Camera.main, hitPoint, 0.15f, 0.5f);
             DistortionWave.Play(hitPoint, DistortionWave.Facing.Camera, maxRadius: 4f, duration: 0.5f, strength: 0.09f, ringWidth: 0.14f);
@@ -372,11 +504,26 @@ public class PlayerBattleController : MonoBehaviour
         Time.timeScale = 1f;
     }
 
-    /// <summary>제자리·원래 방향으로 돌아갑니다.</summary>
+    /// <summary>제자리로 돌아가며, 적이 살아 있으면 허공이 아닌 적을 계속 바라봅니다.</summary>
     private IEnumerator ReturnHome(Vector3 home, Quaternion homeRotation)
     {
-        transform.DORotateQuaternion(homeRotation, attackReturnTime);
+        transform.DORotateQuaternion(GetHomeFacingRotation(home, homeRotation), attackReturnTime);
         yield return transform.DOMove(home, attackReturnTime).SetEase(Ease.InOutQuad).WaitForCompletion();
+    }
+
+    private Quaternion GetHomeFacingRotation(Vector3 fromPos, Quaternion fallback)
+    {
+        UnitController target = m_unitEnemy != null && m_unitEnemy.currentHP > 0
+            ? m_unitEnemy
+            : BattleManager.Instance?.CurrentTarget;
+        if (target != null && target.currentHP > 0)
+        {
+            Vector3 toTarget = target.transform.position - fromPos;
+            toTarget.y = 0f;
+            if (toTarget.sqrMagnitude > 0.0001f)
+                return Quaternion.LookRotation(toTarget.normalized, Vector3.up);
+        }
+        return fallback;
     }
 
     /// <summary>예전 방식: "공격합니다!" 2초 → PlayerAttack 타임라인(돌진·공격·데미지·복귀 시그널)</summary>
@@ -414,6 +561,7 @@ public class PlayerBattleController : MonoBehaviour
 
     private void DisableButtonsAndHideUI()
     {
+        m_freeAim?.ForceCancel();
         isMyTurn = false;
         if (BattleUIManager.Instance != null) BattleUIManager.Instance.ClosePlayerCommands();
     }
@@ -421,10 +569,23 @@ public class PlayerBattleController : MonoBehaviour
     /// <summary>BattleManager에 턴 종료를 알립니다. 콜백은 한 번만 호출되도록 비운 뒤 실행합니다.</summary>
     private void EndTurn()
     {
+        m_freeAim?.ForceCancel();
         isMyTurn = false;
         System.Action callback = turnFinishedCallback;
         turnFinishedCallback = null;
         callback?.Invoke();
+    }
+
+    private void OnFreeAimTargetChanged(UnitController nextEnemy)
+    {
+        if (nextEnemy != null) m_unitEnemy = nextEnemy;
+    }
+
+    private void OnFreeAimAllEnemiesDefeated()
+    {
+        DisableButtonsAndHideUI();
+        if (BattleCameraManager.Instance != null) BattleCameraManager.Instance.ResetToMainView();
+        EndTurn();
     }
 
     // ==========================================
@@ -432,17 +593,53 @@ public class PlayerBattleController : MonoBehaviour
     // ==========================================
     private void Update()
     {
-        if (Keyboard.current == null) return;
-
         if (isMyTurn)
         {
             var menu = BattleUIManager.Instance != null ? BattleUIManager.Instance.SkillMenu : null;
-            if (menu != null && menu.IsOpen) menu.ReadInput(Keyboard.current);
-            else if (Keyboard.current.eKey.wasPressedThisFrame) OnSkillCommand();
+            if (menu != null && menu.IsOpen)
+            {
+                if (Keyboard.current != null) menu.ReadInput(Keyboard.current);
+                return;
+            }
+
+            Mouse mouse = Mouse.current;
+            if (m_freeAim != null && mouse != null)
+            {
+                bool rightHeld = mouse.rightButton.isPressed;
+                if (!rightHeld) m_waitFreeAimRelease = false;
+
+                bool escapePressed = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+                if (escapePressed && m_freeAim.IsAiming)
+                {
+                    m_waitFreeAimRelease = rightHeld;
+                    m_freeAim.EndAim(restoreCommands: true);
+                    return;
+                }
+
+                if (rightHeld && !m_waitFreeAimRelease)
+                {
+                    if (!m_freeAim.IsAiming && m_unitEnemy != null)
+                        m_freeAim.BeginAim(m_unitEnemy);
+                    if (m_freeAim.IsAiming)
+                    {
+                        m_freeAim.TickAim(mouse, OnFreeAimTargetChanged, OnFreeAimAllEnemiesDefeated);
+                        return;
+                    }
+                }
+                else if (m_freeAim.IsAiming)
+                {
+                    m_freeAim.EndAim(restoreCommands: true);
+                    return;
+                }
+            }
+
+            if (Keyboard.current == null) return;
+            if (Keyboard.current.eKey.wasPressedThisFrame) OnSkillCommand();
             else if (Keyboard.current.fKey.wasPressedThisFrame) OnAttackCommand();
         }
         else if (isDefendingMode)
         {
+            if (Keyboard.current == null) return;
             if (Keyboard.current.eKey.wasPressedThisFrame) OnParryCommand();
             else if (Keyboard.current.qKey.wasPressedThisFrame) OnDodgeCommand();
         }
@@ -457,6 +654,8 @@ public class PlayerBattleController : MonoBehaviour
         m_parryPressTime = now;
         m_dodgePressTime = float.NegativeInfinity;
         m_inputLockedUntil = now + parryWindow + whiffLockout; // 타격으로 소비되면 바로 풀림
+
+        TriggerDefenseAttemptMotion(isParry: true);
     }
 
     /// <summary>회피 시도 (Q 키 / 회피 버튼)</summary>
@@ -468,12 +667,39 @@ public class PlayerBattleController : MonoBehaviour
         m_dodgePressTime = now;
         m_parryPressTime = float.NegativeInfinity;
         m_inputLockedUntil = now + dodgeWindow + whiffLockout;
+
+        TriggerDefenseAttemptMotion(isParry: false);
+    }
+
+    private void TriggerDefenseAttemptMotion(bool isParry)
+    {
+        if (m_defendPartyWide && BattleManager.Instance != null)
+        {
+            foreach (UnitController ally in BattleManager.Instance.PlayerUnits)
+            {
+                if (ally == null || ally.currentHP <= 0) continue;
+                var motion = ally.GetComponent<BattleDefenseMotion>();
+                if (motion == null) continue;
+                if (isParry) motion.PlayParryAttempt(m_defendAttacker);
+                else motion.PlayDodge(m_defendAttacker);
+            }
+            return;
+        }
+
+        if (m_defenseMotion == null) return;
+        if (isParry) m_defenseMotion.PlayParryAttempt(m_defendAttacker);
+        else m_defenseMotion.PlayDodge(m_defendAttacker);
     }
 
     /// <summary>적이 공격을 시작할 때 호출합니다. 방어 입력을 받기 시작하고, 회피/패링 버튼을 이 유닛에 연결합니다.</summary>
-    public void EnableDefenseMode()
+    public void EnableDefenseMode() => EnableDefenseMode(null, false);
+
+    /// <summary>공격하는 적과 전체 공격 여부를 함께 전달받아 방어 모션과 입력을 켭니다.</summary>
+    public void EnableDefenseMode(Transform attacker, bool partyWide)
     {
         isDefendingMode = true;
+        m_defendAttacker = attacker;
+        m_defendPartyWide = partyWide;
         m_parryPressTime = float.NegativeInfinity;
         m_dodgePressTime = float.NegativeInfinity;
         m_inputLockedUntil = float.NegativeInfinity;
@@ -485,6 +711,8 @@ public class PlayerBattleController : MonoBehaviour
     public void DisableDefenseMode()
     {
         isDefendingMode = false;
+        m_defendAttacker = null;
+        m_defendPartyWide = false;
     }
 
     /// <summary>패턴이 없는 몬스터의 기본 공격(EnemyAttack 타임라인)용: 패링·회피 모두 가능한 타격으로 판정합니다.</summary>

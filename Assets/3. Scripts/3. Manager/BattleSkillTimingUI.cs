@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-/// <summary>스킬 사용 중 두 원의 입력 타이밍을 순서대로 판정합니다.</summary>
+/// <summary>스킬에 설정된 순서대로 원을 하나씩 표시하고 입력 타이밍을 판정합니다.</summary>
 public sealed class BattleSkillTimingUI : MonoBehaviour
 {
     [Serializable]
@@ -30,31 +30,58 @@ public sealed class BattleSkillTimingUI : MonoBehaviour
     private static readonly Color32 Miss = new(217, 126, 126, 255);
     private static readonly Color32 Text = new(247, 232, 218, 255);
 
+    private Vector2 firstDefaultWindow;
+    private Vector2 secondDefaultWindow;
     private int hits;
     public bool Succeeded { get; private set; }
 
-    internal IEnumerator Play()
+    private void Awake()
+    {
+        firstDefaultWindow = first.successArc.Window;
+        secondDefaultWindow = second.successArc.Window;
+    }
+
+    internal IEnumerator Play(BattleSkill skill)
     {
         Succeeded = false;
         hits = 0;
         if (!enabled) yield break;
 
-        ResetBeat(first, "1");
-        ResetBeat(second, "2");
+        first.root.SetActive(false);
+        second.root.SetActive(false);
         gameObject.SetActive(true);
         instruction.text = "금색 구간에서 SPACE";
         instruction.color = Text;
 
-        yield return PlayBeat(first);
-        if (!isActiveAndEnabled) yield break;
-        yield return new WaitForSecondsRealtime(beatGap);
-        if (!isActiveAndEnabled) yield break;
-        first.root.SetActive(false);
-        yield return PlayBeat(second);
-        if (!isActiveAndEnabled) yield break;
+        SkillTimingBeat[] pattern = skill?.timingPattern;
+        bool hasPattern = pattern is { Length: > 0 };
+        int count = hasPattern ? pattern.Length : 2;
+        for (int i = 0; i < count; i++)
+        {
+            bool useFirst = i % 2 == 0;
+            Beat beat = useFirst ? first : second;
+            Vector2 window = useFirst ? firstDefaultWindow : secondDefaultWindow;
+            SkillTimingBeat entry = hasPattern ? pattern[i] : default;
+            if (entry.sweepDegrees > 0f)
+                window = new Vector2(entry.startDegrees, entry.sweepDegrees);
 
-        Succeeded = hits == 2;
-        instruction.text = Succeeded ? "스킬 피해 1.5배" : $"적중 {hits} / 2";
+            beat.successArc.SetWindow(window.x, window.y);
+            beat.label.text = $"{i + 1} / {count}";
+            beat.label.color = Text;
+            float duration = Mathf.Max(.1f, entry.secondsPerTurn > 0f ? entry.secondsPerTurn : secondsPerTurn);
+            yield return PlayBeat(beat, duration, entry.counterclockwise);
+            if (!isActiveAndEnabled) yield break;
+
+            if (i + 1 < count)
+            {
+                yield return new WaitForSecondsRealtime(beatGap);
+                if (!isActiveAndEnabled) yield break;
+                beat.root.SetActive(false);
+            }
+        }
+
+        Succeeded = hits == count;
+        instruction.text = Succeeded ? "스킬 피해 1.5배" : $"적중 {hits} / {count}";
         instruction.color = Succeeded ? Hit : Text;
         yield return new WaitForSecondsRealtime(resultDisplaySeconds);
         gameObject.SetActive(false);
@@ -66,27 +93,22 @@ public sealed class BattleSkillTimingUI : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    private static void ResetBeat(Beat beat, string order)
-    {
-        beat.root.SetActive(false);
-        beat.label.text = order;
-        beat.label.color = Text;
-    }
-
-    private IEnumerator PlayBeat(Beat beat)
+    private IEnumerator PlayBeat(Beat beat, float duration, bool counterclockwise)
     {
         beat.face.color = Ready;
         beat.needle.localRotation = Quaternion.identity;
         beat.needle.gameObject.SetActive(true);
         beat.root.SetActive(true);
         float start = Time.unscaledTime;
+        int openedFrame = Time.frameCount;
+        float rotation = counterclockwise ? -360f : 360f;
         bool hit = false;
         while (isActiveAndEnabled)
         {
-            float progress = Mathf.Clamp01((Time.unscaledTime - start) / secondsPerTurn);
-            float degrees = progress * 360f;
+            float progress = Mathf.Clamp01((Time.unscaledTime - start) / duration);
+            float degrees = progress * rotation;
             beat.needle.localRotation = Quaternion.Euler(0f, 0f, -degrees);
-            bool pressed = Keyboard.current?.spaceKey.wasPressedThisFrame == true;
+            bool pressed = Time.frameCount != openedFrame && Keyboard.current?.spaceKey.wasPressedThisFrame == true;
             if (pressed || progress >= 1f)
             {
                 hit = pressed && progress < 1f && beat.successArc.ContainsAngle(degrees);

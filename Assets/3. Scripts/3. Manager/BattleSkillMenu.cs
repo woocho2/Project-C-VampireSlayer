@@ -23,7 +23,7 @@ public sealed class BattleSkillMenu : MonoBehaviour
     private Action<int> selectSkill;
     private int page;
     private int openedFrame;
-    internal bool IsOpen => gameObject.activeSelf;
+    internal bool IsOpen => actor != null;
 
     private void Awake()
     {
@@ -42,22 +42,22 @@ public sealed class BattleSkillMenu : MonoBehaviour
         selectSkill = select;
         page = 0;
         openedFrame = Time.frameCount;
-        gameObject.SetActive(true);
         Refresh();
+        UIPanelTransition.Show(gameObject);
     }
 
     internal void Close()
     {
-        gameObject.SetActive(false);
         actor = null;
         selectSkill = null;
+        UIPanelTransition.Hide(gameObject);
     }
 
     internal void ReadInput(Keyboard keys)
     {
-        if (Time.frameCount == openedFrame) return;
+        if (!IsOpen || Time.frameCount == openedFrame) return;
         if (keys.escapeKey.wasPressedThisFrame) Back();
-        else if (keys.tabKey.wasPressedThisFrame) FlipPage();
+        else if (keys.rKey.wasPressedThisFrame) FlipPage();
         else if (keys.qKey.wasPressedThisFrame) Select(0);
         else if (keys.wKey.wasPressedThisFrame) Select(1);
         else if (keys.eKey.wasPressedThisFrame) Select(2);
@@ -65,12 +65,15 @@ public sealed class BattleSkillMenu : MonoBehaviour
 
     private void Back()
     {
+        if (!IsOpen) return;
         Close();
+        if (BattleCameraManager.Instance != null) BattleCameraManager.Instance.RestoreAfterSkillSelection();
         BattleUIManager.Instance.ShowPlayerActionUI(true);
     }
 
     private void FlipPage()
     {
+        if (!IsOpen) return;
         page = (page + 1) % BattleSkill.PageCount;
         Refresh();
     }

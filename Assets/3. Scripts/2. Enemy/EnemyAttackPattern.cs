@@ -34,7 +34,7 @@ public class EnemyAttackPattern : ScriptableObject
     public float damageMultiplier = 1f;
 
     [Header("연출")]
-    [Tooltip("재생 속도 (0.5 = 슬로우 모션). 패링 판정은 현실 시간 기준이라 느릴수록 쉬워집니다.")]
+    [Tooltip("이 패턴 타임라인의 재생 속도. 패링 판정 시간은 현실 시간으로 계산합니다.")]
     [Range(0.1f, 2f)] public float playbackSpeed = 1f;
     [Tooltip("공격 전에 대상 앞까지 달려들고, 끝나면 제자리로 돌아갑니다.")]
     public bool approachTarget = true;

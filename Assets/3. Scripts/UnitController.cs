@@ -11,10 +11,10 @@ public class UnitController : MonoBehaviour
     public string unitName;
     public int maxHP;
     public int currentHP;
-    public int defense;
+    public float defense;
     public int maxAP;
     public int currentAP;
-    public int power;
+    public float power;
     public bool isPlayer;
 
     [Header("위치")]
@@ -36,13 +36,18 @@ public class UnitController : MonoBehaviour
     /// <summary>HP가 바뀔 때마다 호출됩니다. (적 HP 바 등 UI가 구독)</summary>
     public event System.Action<UnitController> HealthChanged;
 
-    /// <summary>한 번 행동한 뒤 다시 채워지는 행동값. 속도가 빠를수록 작음 = 다음 차례가 빨리 옴</summary>
-    public float FullActionValue => 10000f / Mathf.Max(1f, speed);
+    private const float ShockSpeedMultiplier = 0.7f;
+    private int burnDamage;
+    private int burnTurns;
+    public bool IsShocked { get; private set; }
+
+    internal float BaseActionValue => 10000f / Mathf.Max(1f, speed);
+    public float FullActionValue => IsShocked ? BaseActionValue / ShockSpeedMultiplier : BaseActionValue;
 
     /// <summary>패링 성공 시 얻는 AP (캐릭터 데이터 값, 적은 0)</summary>
     public int ApGainOnParry => PlayerData != null ? PlayerData.apGainOnParry : 0;
 
-    /// <summary>쓰러지는 모션이 재생 중인지. BattleManager가 끝날 때까지 기다렸다가 승리 화면을 띄웁니다.</summary>
+    /// <summary>쓰러지는 모션이 재생 중인지. BattleManager가 끝날 때까지 기다렸다가 결과를 표시합니다.</summary>
     public bool IsPlayingDeath { get; private set; }
     private bool m_deathStarted;
 
@@ -55,16 +60,16 @@ public class UnitController : MonoBehaviour
     public void Setup(PlayerDataSO data) => Setup(data, data.currentHealth);
 
     /// <summary>아군 셋업. startHP는 전투를 넘어 유지되는 HP(GameManager 보관)입니다.</summary>
-    public void Setup(PlayerDataSO data, int startHP)
+    public void Setup(PlayerDataSO data, int startHP, int level = 1)
     {
         PlayerData = data;
         unitName = data.playerName;
-        maxHP = data.maxHealth;
-        currentHP = Mathf.Clamp(startHP, 0, data.maxHealth);
-        defense = data.defense;
+        maxHP = data.MaxHealthAtLevel(level);
+        currentHP = Mathf.Clamp(startHP, 0, maxHP);
+        defense = data.DefenseAtLevel(level);
         maxAP = data.maxAP;
         currentAP = data.currentAP;
-        power = data.power;
+        power = data.AttackAtLevel(level);
         speed = data.baseSpeed;
         isPlayer = true;
 
@@ -94,6 +99,59 @@ public class UnitController : MonoBehaviour
 
         InitializeActionValue();
         SpawnVisualModel(data.monsterPrefab);
+        EnsureBattleHitbox();
+    }
+
+    /// <summary>
+    /// 전투 적 모델에 히트스캔용 콜라이더가 없으면 렌더러 크기에 맞춰 몸통 캡슐 콜라이더를 자동으로 붙입니다.
+    /// 프리팹에 부위별 콜라이더를 직접 배치한 경우에는 그 콜라이더를 그대로 사용합니다.
+    /// </summary>
+    private void EnsureBattleHitbox()
+    {
+        Collider[] existing = GetComponentsInChildren<Collider>(false);
+        foreach (Collider col in existing)
+        {
+            if (col != null && col.enabled && !col.isTrigger) return;
+        }
+
+        Bounds localBounds = new Bounds(new Vector3(0f, 1.0f, 0f), new Vector3(0.9f, 2.0f, 0.9f));
+        if (spawnedVisualModel != null)
+        {
+            Renderer[] renderers = spawnedVisualModel.GetComponentsInChildren<Renderer>(false);
+            bool hasBounds = false;
+            foreach (Renderer r in renderers)
+            {
+                if (r == null || r is ParticleSystemRenderer || r is TrailRenderer || r is LineRenderer) continue;
+                Bounds b = r.bounds;
+                if (b.size.sqrMagnitude < 0.0001f) continue;
+
+                Vector3 center = transform.InverseTransformPoint(b.center);
+                Vector3 extents = transform.InverseTransformVector(b.extents);
+                extents = new Vector3(Mathf.Abs(extents.x), Mathf.Abs(extents.y), Mathf.Abs(extents.z));
+                Bounds transformed = new Bounds(center, extents * 2f);
+                if (!hasBounds)
+                {
+                    localBounds = transformed;
+                    hasBounds = true;
+                }
+                else
+                {
+                    localBounds.Encapsulate(transformed);
+                }
+            }
+        }
+
+        var hitboxGo = new GameObject("BattleHitbox");
+        hitboxGo.transform.SetParent(transform, false);
+        hitboxGo.layer = gameObject.layer;
+
+        var capsule = hitboxGo.AddComponent<CapsuleCollider>();
+        float height = Mathf.Clamp(localBounds.size.y, 1.0f, 4.5f);
+        float radius = Mathf.Clamp(Mathf.Max(localBounds.size.x, localBounds.size.z) * 0.42f, 0.35f, 1.2f);
+        capsule.direction = 1;
+        capsule.height = Mathf.Max(height, radius * 2f);
+        capsule.radius = radius;
+        capsule.center = new Vector3(localBounds.center.x, Mathf.Max(localBounds.center.y, capsule.height * 0.5f), localBounds.center.z);
     }
 
     /// <summary>스테이션 아래에 캐릭터 모델을 생성합니다. (기존 모델이 있으면 교체)</summary>
@@ -127,6 +185,32 @@ public class UnitController : MonoBehaviour
         currentActionValue = FullActionValue;
     }
 
+    internal void ResetAfterTurn()
+    {
+        IsShocked = false;
+        InitializeActionValue();
+    }
+
+    internal void ApplyBurn(int damage, int turns)
+    {
+        burnDamage = damage;
+        burnTurns = turns;
+    }
+
+    internal int ConsumeBurnDamage()
+    {
+        if (burnTurns <= 0) return 0;
+        burnTurns--;
+        return burnDamage;
+    }
+
+    internal void ApplyShock()
+    {
+        if (IsShocked) return;
+        IsShocked = true;
+        currentActionValue /= ShockSpeedMultiplier;
+    }
+
     // ==========================================
     // [2] HP / AP
     // ==========================================
@@ -144,7 +228,7 @@ public class UnitController : MonoBehaviour
         if (currentHP <= 0)
         {
             currentHP = 0;
-            if (!isPlayer && !m_deathStarted) StartCoroutine(DeathRoutine());
+            if (!m_deathStarted) StartCoroutine(DeathRoutine());
             return true;
         }
         return false;
@@ -156,7 +240,7 @@ public class UnitController : MonoBehaviour
         m_deathStarted = true;
         IsPlayingDeath = true;
 
-        string deathState = EnemyData != null ? EnemyData.deathState : null;
+        string deathState = isPlayer ? PlayerData?.deathState : EnemyData?.deathState;
         Animator anim = GetComponentInChildren<Animator>();
         if (anim != null && anim.isActiveAndEnabled && !string.IsNullOrEmpty(deathState))
         {
@@ -167,18 +251,18 @@ public class UnitController : MonoBehaviour
                 anim.speed = 1f;
                 anim.CrossFadeInFixedTime(hash, 0.1f, 0, 0f);
 
-                yield return null;
+                // CrossFade가 평가되기 전 프레임에는 이전 상태가 그대로 조회됩니다.
+                float enterDeadline = Time.time + 0.5f;
                 while (anim != null && anim.isActiveAndEnabled)
                 {
-                    AnimatorStateInfo state = anim.IsInTransition(0)
-                        ? anim.GetNextAnimatorStateInfo(0)
-                        : anim.GetCurrentAnimatorStateInfo(0);
-                    if (state.shortNameHash != hash && state.fullPathHash != hash) break;
-                    if (state.normalizedTime >= 1f)
+                    AnimatorStateInfo state = anim.GetCurrentAnimatorStateInfo(0);
+                    bool isDeathState = state.shortNameHash == hash || state.fullPathHash == hash;
+                    if (isDeathState && state.normalizedTime >= 1f)
                     {
                         anim.speed = 0f;
                         break;
                     }
+                    if (!isDeathState && Time.time >= enterDeadline) break;
 
                     yield return null;
                 }

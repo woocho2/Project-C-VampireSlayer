@@ -1,6 +1,12 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+public enum FreeAimStyle
+{
+    Gun = 0,
+    Icicle = 1
+}
+
 /// <summary>
 /// 파티원 한 명의 데이터 (Create → TurnBased → Player Data).
 /// 이름·프리팹·전투 스탯·필드 이동 수치를 캐릭터마다 에셋으로 관리합니다.
@@ -24,6 +30,12 @@ public class PlayerDataSO : ScriptableObject
     public Sprite FacePortrait => facePortrait != null ? facePortrait : playerturnSprite;
     [Tooltip("캐릭터 정보창에서 재생할 대기 Animator Controller")]
     public RuntimeAnimatorController previewAnimator;
+    [SerializeField, Range(-75f, 75f), Tooltip("전투 대기 자세에서 고개를 돌리는 캐릭터의 스킬 선택 카메라 각도 보정값입니다.")]
+    private float skillSelectionYawOffset;
+    public float SkillSelectionYawOffset => skillSelectionYawOffset;
+
+    [Tooltip("HP가 0이 되었을 때 재생할 전투 Animator 상태의 이름입니다.")]
+    public string deathState;
 
     [Header("전투 스탯")]
     public int maxHealth = 100;
@@ -39,6 +51,36 @@ public class PlayerDataSO : ScriptableObject
     public int defense = 50;
     [Tooltip("행동 속도: 행동값 = 10000 / 속도. 클수록 턴이 자주 옵니다.")]
     public int baseSpeed = 5;
+
+    [Header("레벨 성장")]
+    [SerializeField, Min(0)] private int healthPerLevel;
+    [SerializeField, Min(1)] private int attackGrowthInterval = 1;
+    [SerializeField, Min(0f)] private float attackGrowthAmount;
+    [SerializeField, Min(1)] private int defenseGrowthInterval = 1;
+    [SerializeField, Min(0f)] private float defenseGrowthAmount;
+
+    public int MaxHealthAtLevel(int level) => maxHealth + Mathf.Max(0, level - 1) * healthPerLevel;
+    public float AttackAtLevel(int level) => power + GrowthSteps(level, attackGrowthInterval) * attackGrowthAmount;
+    public float DefenseAtLevel(int level) => defense + GrowthSteps(level, defenseGrowthInterval) * defenseGrowthAmount;
+
+    private static int GrowthSteps(int level, int interval) =>
+        Mathf.Max(0, level - 1) / Mathf.Max(1, interval);
+
+    [Header("전투 기본 공격")]
+    [Tooltip("전투 기본 공격으로 두 발의 에너지볼을 발사합니다.")]
+    public bool twinEnergyBolts;
+
+    [Header("전투 자유 조준 (우클릭 조준 / 좌클릭 사격)")]
+    [Tooltip("자유 조준 사격 방식 (Gun = 권총 사격, Icicle = 얼음 고드름 발사)")]
+    public FreeAimStyle freeAimStyle = FreeAimStyle.Gun;
+    [Min(0), Tooltip("자유 조준 사격 1발당 소모 AP")]
+    public int freeAimApCost = 1;
+    [Min(0.05f), Tooltip("자유 조준 사격 1발 피해 배율 (공격력 × 이 값)")]
+    public float freeAimDamageMultiplier = 0.5f;
+    [Min(0.05f), Tooltip("자유 조준 연사 간격(초)")]
+    public float freeAimCooldown = 0.28f;
+    [Tooltip("선택: 자유 조준 시 손에 들 무기 프리팹. 비워 두면 기본 권총/얼음 연출을 사용합니다.")]
+    public GameObject freeAimWeaponPrefab;
 
     [Header("AP 획득")]
     [Tooltip("일반 공격 후 얻는 AP")]

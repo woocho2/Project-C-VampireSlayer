@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using DG.Tweening;
 using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.Playables;
@@ -89,7 +90,7 @@ public class BattleManager : MonoBehaviour
                 UnitController unit = playerStations[stationIndex].GetComponent<UnitController>();
                 if (unit != null)
                 {
-                    unit.Setup(party[i], partyHP);
+                    unit.Setup(party[i], partyHP, gm.PartyLevel);
                     m_unitPartyIndex[unit] = i;
                     if (BattleUIManager.Instance != null && stationIndex < BattleUIManager.Instance.playerStatusUIs.Length)
                     {
@@ -175,6 +176,14 @@ public class BattleManager : MonoBehaviour
 
         if (BattleUIManager.Instance != null) BattleUIManager.Instance.HideBattleStartUI();
 
+        // 인트로가 끝난 뒤 아군 전원이 허공이 아닌 실제 적을 바라보도록 방향을 맞춥니다.
+        UnitController initialEnemy = SelectPlayerTarget();
+        if (initialEnemy != null)
+        {
+            foreach (UnitController unit in playerUnits)
+                FaceUnitTowards(unit != null ? unit.transform : null, initialEnemy.transform, 0.25f);
+        }
+
         // 4. 인트로 카메라에서 전체 화면으로 (잠깐 우선순위를 올려 확실히 전환시킨 뒤 원래대로)
         if (BattleCameraManager.Instance != null)
         {
@@ -216,11 +225,29 @@ public class BattleManager : MonoBehaviour
         while (state == BattleState.TurnProgress)
         {
             RefreshAliveUnits();
-            if (CheckBattleEnd(aliveUnits)) yield break;
+            if (CheckBattleEnd(aliveUnits))
+            {
+                if (BattleCameraManager.Instance != null)
+                    BattleCameraManager.Instance.ResetToMainView();
+                yield break;
+            }
 
             UnitController nextTurnUnit = GetNextUnitAndAdvanceTime(aliveUnits);
             bool isTurnFinished = false;
             CurrentAttacker = nextTurnUnit;
+            int burn = nextTurnUnit.ConsumeBurnDamage();
+            if (burn > 0)
+            {
+                BattleMagicFx.BurnPulse(nextTurnUnit.transform);
+                bool fell = nextTurnUnit.TakeDamage(burn);
+                if (fell)
+                {
+                    CurrentAttacker = null;
+                    RefreshTurnOrder();
+                    continue;
+                }
+            }
+            CalculateAndDisplayTurnOrder(aliveUnits);
 
             // 아군 턴: 대상을 고르고(HP 바도 그 적으로), 카메라는 어깨 너머 샷
             if (playerUnits.Contains(nextTurnUnit))
@@ -233,12 +260,13 @@ public class BattleManager : MonoBehaviour
 
                 if (pController != null)
                 {
+                    if (CurrentTarget != null)
+                        FaceUnitTowards(nextTurnUnit.transform, CurrentTarget.transform, 0.2f);
                     if (BattleCameraManager.Instance != null && CurrentTarget != null)
                         BattleCameraManager.Instance.SetPlayerBackView(nextTurnUnit.transform, CurrentTarget.transform);
 
                     yield return StartCoroutine(WaitForCameraBlend());
 
-                    CalculateAndDisplayTurnOrder(aliveUnits);
                     pController.StartTurn(CurrentTarget, () => { isTurnFinished = true; });
                 }
                 else
@@ -255,7 +283,6 @@ public class BattleManager : MonoBehaviour
                 if (eController != null)
                 {
                     // 카메라는 EnemyBattleController가 단계별로(안내 → 준비 → 공격 → 반격) 직접 잡습니다.
-                    CalculateAndDisplayTurnOrder(aliveUnits);
                     eController.ExecuteTurn(playerUnits, () => { isTurnFinished = true; });
                 }
                 else
@@ -267,8 +294,8 @@ public class BattleManager : MonoBehaviour
 
             yield return new WaitUntil(() => isTurnFinished);
 
-            // 행동을 마친 유닛은 행동값을 다시 채우고, 카메라는 전체 화면으로
-            nextTurnUnit.InitializeActionValue();
+            // 행동을 마친 유닛의 턴을 정리하고 BaseCam(전체 화면)으로 빠져 다음 턴/적 예고를 준비합니다.
+            nextTurnUnit.ResetAfterTurn();
 
             if (BattleCameraManager.Instance != null)
                 BattleCameraManager.Instance.ResetToMainView();
@@ -280,24 +307,28 @@ public class BattleManager : MonoBehaviour
     // ==========================================
     // [4] 보조 함수
     // ==========================================
-    /// <summary>카메라 전환이 시작되면 끝날 때까지 기다립니다. (0.5초 안에 전환이 시작되지 않으면 바로 진행)</summary>
+    /// <summary>카메라 전환이 시작되면 끝날 때까지 기다립니다.</summary>
     private IEnumerator WaitForCameraBlend()
     {
-        CinemachineBrain brain = Camera.main.GetComponent<CinemachineBrain>();
+        CinemachineBrain brain = Camera.main != null ? Camera.main.GetComponent<CinemachineBrain>() : null;
         if (brain != null)
         {
-            float timeout = 0.5f;
+            yield return null; // Priority 변경이 CinemachineBrain에 반영될 때까지 1프레임 대기
+            float timeout = 0.1f;
             float elapsed = 0f;
             while (!brain.IsBlending && elapsed < timeout)
             {
                 elapsed += Time.deltaTime;
                 yield return null;
             }
-            yield return new WaitUntil(() => !brain.IsBlending);
+            while (brain.IsBlending)
+            {
+                yield return null;
+            }
         }
         else
         {
-            yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSeconds(0.45f);
         }
     }
 
@@ -322,6 +353,18 @@ public class BattleManager : MonoBehaviour
     private UnitController SelectPlayerTarget()
     {
         return enemyUnits.Find(unit => unit.currentHP > 0);
+    }
+
+    private static void FaceUnitTowards(Transform actor, Transform target, float duration)
+    {
+        if (actor == null || target == null) return;
+        Vector3 toTarget = target.position - actor.position;
+        toTarget.y = 0f;
+        if (toTarget.sqrMagnitude < 0.0001f) return;
+        Quaternion rot = Quaternion.LookRotation(toTarget.normalized, Vector3.up);
+        actor.DOKill();
+        if (duration <= 0f) actor.rotation = rot;
+        else actor.DORotateQuaternion(rot, duration).SetEase(Ease.OutQuad);
     }
 
     /// <summary>적 슬롯을 쓸 순서: 가운데 슬롯부터 가까운 순 (3칸이면 1 → 0 → 2). 비어 있는 슬롯은 뺍니다.</summary>
@@ -377,6 +420,13 @@ public class BattleManager : MonoBehaviour
         return nextUnit;
     }
 
+    internal void RefreshTurnOrder()
+    {
+        if (state != BattleState.TurnProgress) return;
+        RefreshAliveUnits();
+        CalculateAndDisplayTurnOrder(aliveUnits);
+    }
+
     /// <summary>행동값을 복사해 앞으로 5번의 차례를 미리 계산하고, 턴 순서 UI에 표시합니다.</summary>
     private void CalculateAndDisplayTurnOrder(List<UnitController> aliveUnits)
     {
@@ -400,7 +450,8 @@ public class BattleManager : MonoBehaviour
             for (int i = 0; i < previewActionValues.Count; i++)
                 previewActionValues[i] -= elapsed;
 
-            previewActionValues[next] += actor.FullActionValue;
+            // 감전은 이 행동을 마치는 순간 해제되어 다음 행동값은 기본 속도로 계산합니다.
+            previewActionValues[next] += actor.BaseActionValue;
         }
 
         if (BattleUIManager.Instance != null)
@@ -426,26 +477,26 @@ public class BattleManager : MonoBehaviour
         if (!hasPlayer)
         {
             state = BattleState.Lost;
-            EndBattle();
+            StartCoroutine(EndBattleAfterDeaths(playerUnits));
             return true;
         }
         if (!hasEnemy)
         {
             state = BattleState.Won;
-            StartCoroutine(EndBattleAfterDeaths());
+            StartCoroutine(EndBattleAfterDeaths(enemyUnits));
             return true;
         }
 
         return false;
     }
 
-    /// <summary>적이 쓰러지는 모션을 끝까지 보여 준 뒤(최대 4초) 승리 처리를 합니다.</summary>
-    private IEnumerator EndBattleAfterDeaths()
+    /// <summary>마지막으로 쓰러지는 유닛의 모션을 보여 준 뒤 전투 결과를 표시합니다.</summary>
+    private IEnumerator EndBattleAfterDeaths(List<UnitController> defeatedUnits)
     {
         if (BattleCameraManager.Instance != null) BattleCameraManager.Instance.ResetToMainView();
 
         float waited = 0f;
-        while (waited < 4f && enemyUnits.Exists(e => e != null && e.IsPlayingDeath))
+        while (waited < 4f && defeatedUnits.Exists(unit => unit != null && unit.IsPlayingDeath))
         {
             waited += Time.unscaledDeltaTime;
             yield return null;
@@ -469,7 +520,13 @@ public class BattleManager : MonoBehaviour
                 var partyHP = new Dictionary<int, int>();
                 foreach (KeyValuePair<UnitController, int> pair in m_unitPartyIndex)
                     partyHP[pair.Value] = pair.Key.currentHP;
-                GameManager.Instance.OnBattleWon(partyHP);
+                long experience = 0;
+                foreach (UnitController enemy in enemyUnits)
+                {
+                    if (enemy.currentHP <= 0 && enemy.EnemyData != null)
+                        experience += Mathf.Max(0, enemy.EnemyData.experienceReward);
+                }
+                GameManager.Instance.OnBattleWon(partyHP, experience);
             }
 
             if (BattleUIManager.Instance != null)

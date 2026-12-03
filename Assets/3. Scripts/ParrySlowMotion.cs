@@ -2,10 +2,8 @@ using DG.Tweening;
 using UnityEngine;
 
 /// <summary>
-/// 패링 순간 시간이 확 느려졌다가 원래 속도로 돌아오는 연출.
-/// 처음 부를 때의 배속(예: 슬로우 패턴의 재생 속도)을 기억했다가 그 배속 기준으로 늦추고, 끝나면 그 배속으로 되돌립니다.
-/// 느린 동안 다시 부르면 기준 배속은 그대로 두고 처음부터 다시 느려집니다. (연속 패링)
-/// 길이는 현실 시간 기준입니다.
+/// 반격 시작과 타격에 쓰는 슬로모션입니다.
+/// 시작 배속을 기억했다가 현실 시간 기준으로 천천히 돌려놓습니다.
 /// </summary>
 public static class ParrySlowMotion
 {
@@ -20,25 +18,25 @@ public static class ParrySlowMotion
     /// <param name="recover">원래 속도로 돌아오는 데 걸리는 시간(현실 초)</param>
     public static void Play(float slowScale, float hold, float recover)
     {
-        if (!IsPlaying) s_baseScale = Time.timeScale;
-        s_tween?.Kill();
+        Stop();
+        if (hold <= 0f && recover <= 0f) return;
 
-        s_factor = slowScale;
+        s_baseScale = Time.timeScale;
+        s_factor = Mathf.Clamp01(slowScale);
         Apply();
         s_tween = DOTween.Sequence()
-                         .AppendInterval(hold)
-                         .Append(DOTween.To(() => s_factor, f => { s_factor = f; Apply(); }, 1f, recover).SetEase(Ease.InQuad))
+                         .AppendInterval(Mathf.Max(0f, hold))
+                         .Append(DOTween.To(() => s_factor, f => { s_factor = f; Apply(); }, 1f, Mathf.Max(0f, recover)).SetEase(Ease.InOutSine))
                          .SetUpdate(true)
-                         .OnKill(() => s_tween = null);
+                         .OnKill(() =>
+                         {
+                             Time.timeScale = s_baseScale;
+                             s_tween = null;
+                         });
     }
 
     /// <summary>진행 중이면 멈추고 기준 배속으로 되돌립니다. 다른 곳에서 배속을 바꾸기 전에 부릅니다.</summary>
-    public static void Stop()
-    {
-        if (!IsPlaying) return;
-        s_tween.Kill();
-        Time.timeScale = s_baseScale;
-    }
+    public static void Stop() => s_tween?.Kill();
 
     private static void Apply() => Time.timeScale = s_baseScale * s_factor;
 }

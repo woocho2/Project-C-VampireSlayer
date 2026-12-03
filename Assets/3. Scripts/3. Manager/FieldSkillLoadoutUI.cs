@@ -108,7 +108,7 @@ public sealed class FieldSkillLoadoutUI : MonoBehaviour
             int slot = gm.GetEquippedSkillSlot(member, skill);
             string status = slot >= 0 ? $"{slot / BattleSkill.SlotsPerPage + 1}P {KeyLabels[slot % BattleSkill.SlotsPerPage]} 장착 중"
                 : unlocked ? "장착 가능" : $"Lv. {skill.requiredLevel} 해금";
-            int damage = BattleDamage.BaseDamage(member.power, skill.damageMultiplier);
+            int damage = BattleDamage.BaseDamage(member.AttackAtLevel(gm.PartyLevel), skill.damageMultiplier);
             card.button.interactable = unlocked;
             card.label.text = $"<b>{skill.displayName}</b>\n<size=85%>AP {skill.apCost}  ·  기본 피해 {damage}  ·  {status}</size>";
         }

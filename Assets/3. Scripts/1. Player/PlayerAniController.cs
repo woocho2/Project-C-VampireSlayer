@@ -6,8 +6,8 @@ using UnityEngine;
 /// [필드 애니메이터 상태 이름 규칙] — 모든 캐릭터의 필드 컨트롤러가 이 규칙을 따라야 합니다.
 ///   Locomotion : 이동 블렌드 트리 (MoveSpeed)
 ///   Jump       : 공중 (IsGrounded == false 일 때 진입)
-///   DrawSword / Attack / PutSword : 무기 액션. 태그를 "Action"으로 지정
-/// 세 무기 상태 중 하나라도 없는 캐릭터(예: 현재 Teres)는 필드 공격을 하지 않습니다.
+///   Attack     : 필드 공격. 태그를 "Action"으로 지정
+///   DrawSword / PutSword : 검을 쓰는 캐릭터의 추가 액션. 같은 "Action" 태그를 사용합니다.
 /// </summary>
 public class PlayerAniController : MonoBehaviour
 {
@@ -33,6 +33,7 @@ public class PlayerAniController : MonoBehaviour
     private bool m_cacheReady;
     private bool m_hasMoveSpeed;
     private bool m_hasIsGrounded;
+    private bool m_hasAttackAction;
     private bool m_hasWeaponActions;
 
     public Animator Animator => m_ani;
@@ -40,6 +41,7 @@ public class PlayerAniController : MonoBehaviour
 
     /// <summary>이 캐릭터의 애니메이터에 무기 액션 상태(Locomotion/DrawSword/Attack/PutSword)가 모두 있는지</summary>
     public bool HasWeaponActions => EnsureCache() && m_hasWeaponActions;
+    public bool HasAttackAction => EnsureCache() && m_hasAttackAction;
 
     private void Awake()
     {
@@ -77,10 +79,9 @@ public class PlayerAniController : MonoBehaviour
             else if (p.nameHash == IsGroundedId && p.type == AnimatorControllerParameterType.Bool) m_hasIsGrounded = true;
         }
 
-        m_hasWeaponActions = m_ani.HasState(BaseLayer, LocomotionStateId)
-                          && m_ani.HasState(BaseLayer, DrawStateId)
-                          && m_ani.HasState(BaseLayer, AttackStateId)
-                          && m_ani.HasState(BaseLayer, PutStateId);
+        m_hasAttackAction = m_ani.HasState(BaseLayer, AttackStateId);
+        m_hasWeaponActions = m_hasAttackAction && m_ani.HasState(BaseLayer, LocomotionStateId)
+                          && m_ani.HasState(BaseLayer, DrawStateId) && m_ani.HasState(BaseLayer, PutStateId);
 
         m_cacheReady = true;
         return true;
@@ -115,7 +116,7 @@ public class PlayerAniController : MonoBehaviour
     /// </summary>
     public bool PlayAction(ActionType action, float fadeTime)
     {
-        if (!HasWeaponActions) return false;
+        if (!(action == ActionType.Attack ? HasAttackAction : HasWeaponActions)) return false;
         m_ani.CrossFadeInFixedTime(GetStateId(action), fadeTime, BaseLayer, 0f);
         return true;
     }
@@ -137,6 +138,15 @@ public class PlayerAniController : MonoBehaviour
         if (m_ani.IsInTransition(BaseLayer))
             return m_ani.GetNextAnimatorStateInfo(BaseLayer).tagHash == ActionTagId;
         return m_ani.GetCurrentAnimatorStateInfo(BaseLayer).tagHash == ActionTagId;
+    }
+
+    public bool HasReachedAttackTime(float normalizedTime)
+    {
+        if (!HasAttackAction) return false;
+        AnimatorStateInfo state = m_ani.IsInTransition(BaseLayer)
+            ? m_ani.GetNextAnimatorStateInfo(BaseLayer)
+            : m_ani.GetCurrentAnimatorStateInfo(BaseLayer);
+        return state.fullPathHash == AttackStateId && state.normalizedTime >= normalizedTime;
     }
 
     private static int GetStateId(ActionType action)

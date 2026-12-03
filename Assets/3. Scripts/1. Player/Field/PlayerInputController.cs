@@ -23,9 +23,10 @@ public class PlayerInputController : MonoBehaviour
 
     private float m_jumpPressedTime = float.NegativeInfinity;
     private float m_attackPressedTime = float.NegativeInfinity;
+    private float m_castPressedTime = float.NegativeInfinity;
 
     private InputActionAsset m_actions; // 이 스크립트 전용 복사본 (다른 곳의 기기 제한·켜고 끄기에 영향받지 않음)
-    private InputAction m_move, m_run, m_jump, m_attack, m_interact;
+    private InputAction m_move, m_run, m_jump, m_attack, m_cast, m_interact;
 
     private void Awake()
     {
@@ -54,6 +55,7 @@ public class PlayerInputController : MonoBehaviour
         m_run = map.FindAction("Run");
         m_jump = map.FindAction("Jump");
         m_attack = map.FindAction("Attack");
+        m_cast = map.FindAction("Cast");
         m_interact = map.FindAction("Interact");
     }
 
@@ -90,6 +92,7 @@ public class PlayerInputController : MonoBehaviour
         IsRunning = m_run != null && m_run.IsPressed();
         if (m_jump != null && m_jump.WasPressedThisFrame()) m_jumpPressedTime = Time.time;
         if (m_attack != null && m_attack.WasPressedThisFrame()) m_attackPressedTime = Time.time;
+        if (m_cast != null && m_cast.WasPressedThisFrame()) m_castPressedTime = Time.time;
 
         DiagnoseInput();
     }
@@ -145,6 +148,14 @@ public class PlayerInputController : MonoBehaviour
         return true;
     }
 
+    /// <summary>기본 공격 또는 마법 입력을 한 번의 시전으로 처리합니다.</summary>
+    public bool TryConsumeCast(float window)
+    {
+        bool hasCastInput = Time.time - m_castPressedTime <= window;
+        m_castPressedTime = float.NegativeInfinity;
+        return TryConsumeAttack(window) || hasCastInput;
+    }
+
     /// <summary>
     /// 캐릭터 교체 등으로 쌓여 있던 점프/공격 입력만 비웁니다.
     /// 이동/달리기 값은 매 프레임 키 상태에서 다시 읽으므로 비울 필요가 없습니다.
@@ -153,5 +164,6 @@ public class PlayerInputController : MonoBehaviour
     {
         m_jumpPressedTime = float.NegativeInfinity;
         m_attackPressedTime = float.NegativeInfinity;
+        m_castPressedTime = float.NegativeInfinity;
     }
 }

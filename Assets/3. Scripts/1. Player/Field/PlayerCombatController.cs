@@ -1,7 +1,8 @@
+using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// 필드에서 칼을 뽑고(Draw) 휘두르고(Attack) 넣는(Sheathe) 흐름을 관리하는 상태 머신입니다.
+/// 필드 검 공격과 마법 발사를 관리합니다.
 ///
 ///   [칼집] --공격--> [뽑기 연출] --공격--> [베기] --(연타)--> [베기] ...
 ///                                            |
@@ -17,7 +18,7 @@ using UnityEngine;
 [RequireComponent(typeof(CharacterController))]
 public class PlayerCombatController : MonoBehaviour
 {
-    public enum CombatAction { None, Drawing, Attacking, Sheathing }
+    public enum CombatAction { None, Drawing, Attacking, Sheathing, Casting }
 
     [Header("입력")]
     [SerializeField, Tooltip("공격 입력을 미리 눌러 둘 수 있는 시간(초)")]
@@ -66,6 +67,14 @@ public class PlayerCombatController : MonoBehaviour
     [SerializeField, Tooltip("타격 판정 구의 중심 높이(m)")]
     private float fieldHitHeight = 1.0f;
 
+    [Header("필드 에너지볼")]
+    [SerializeField, Min(0.1f)] private float energyBallRange = 7f;
+    [SerializeField, Min(0.1f)] private float energyBallSpeed = 17f;
+    [SerializeField, Min(0.01f)] private float energyBallRadius = 0.30f;
+    [SerializeField, Min(0f), Tooltip("에너지볼 유도 중 초당 회전 각도")]
+    private float energyBallHomingTurnSpeed = 720f;
+    [SerializeField, Range(0f, 0.85f)] private float energyBallReleaseTime = 0.4f;
+
     [Header("칼 넣기 (연출)")]
     [SerializeField] private float sheatheFadeTime = 0.15f;
     [SerializeField, Tooltip("켜면 멈춰 서 있을 때만 칼을 넣습니다. 끄면 이동 중이라도 시간이 되면 멈추고 넣습니다.")]
@@ -95,6 +104,11 @@ public class PlayerCombatController : MonoBehaviour
     private bool m_swingHitDone;  // 한 번 휘두를 때 타격은 한 번만
 
     private readonly Collider[] m_aimBuffer = new Collider[16];
+    private readonly RaycastHit[] m_energyBallHits = new RaycastHit[16];
+    private Coroutine m_energyBallFlight;
+    private GameObject m_energyBallEffect;
+    private Vector3 m_castFacing;
+    private bool m_castReleased;
 
     public CombatAction CurrentAction => m_action;
     public bool IsBusy => m_action != CombatAction.None;
@@ -130,8 +144,11 @@ public class PlayerCombatController : MonoBehaviour
         m_attackQueued = false;
         m_armedIdleTime = 0f;
         m_fallbackArmed = false;
+        CancelEnergyBall();
         if (m_move != null) m_move.EndAction();
     }
+
+    private void OnDisable() => CancelEnergyBall();
 
     // ==========================================
     // [1] 메인 루프
@@ -145,6 +162,15 @@ public class PlayerCombatController : MonoBehaviour
         {
             Debug.LogWarning("[PlayerCombatController] 칼 동작이 없는데 이동이 잠겨 있어 풀었습니다.", this);
             m_move.EndAction();
+        }
+
+        if (m_cData.twinEnergyBolts)
+        {
+            if (m_action != CombatAction.None) TickAction();
+            if (m_action == CombatAction.None && m_energyBallFlight == null && m_move.IsGrounded &&
+                GameManager.Instance?.IsTransitioningToBattle != true && m_input.TryConsumeCast(attackBufferTime))
+                StartCast();
+            return;
         }
 
         if (!m_ani.HasWeaponActions)
@@ -196,6 +222,14 @@ public class PlayerCombatController : MonoBehaviour
                 {
                     if (m_move.IsGrounded) StartAttack();
                     else m_attackQueued = false;
+                }
+                break;
+
+            case CombatAction.Casting:
+                if (!m_castReleased && m_ani.HasReachedAttackTime(energyBallReleaseTime))
+                {
+                    m_castReleased = true;
+                    m_energyBallFlight = StartCoroutine(FlyEnergyBall());
                 }
                 break;
 
@@ -272,7 +306,7 @@ public class PlayerCombatController : MonoBehaviour
         m_attackQueued = false; // 첫 입력은 뽑기만. 베기는 다음 입력부터
 
         m_ani.PlayAction(PlayerAniController.ActionType.DrawSword, drawFadeTime);
-        m_move.BeginAction(ResolveAttackFacing(out _));
+        m_move.BeginAction(ResolveAttackFacing(GetAttackDirection(), autoAimRadius, out _, out _));
     }
 
     private void StartAttack()
@@ -281,7 +315,7 @@ public class PlayerCombatController : MonoBehaviour
         m_attackQueued = false;
         m_swingHitDone = false;
 
-        Vector3 facing = ResolveAttackFacing(out float targetDistance);
+        Vector3 facing = ResolveAttackFacing(GetAttackDirection(), autoAimRadius, out float targetDistance, out _);
 
         // 대상이 가까우면 파고들지 않도록 전진 거리를 줄입니다.
         float distance = lungeDistance;
@@ -290,6 +324,16 @@ public class PlayerCombatController : MonoBehaviour
 
         m_ani.PlayAction(PlayerAniController.ActionType.Attack, attackFadeTime);
         m_move.BeginAction(facing, distance, lungeDuration, lungeDelay);
+    }
+
+    private void StartCast()
+    {
+        if (!m_ani.PlayAction(PlayerAniController.ActionType.Attack, attackFadeTime)) return;
+
+        BeginActionState(CombatAction.Casting);
+        m_castReleased = false;
+        m_castFacing = GetAttackDirection();
+        m_move.BeginAction(m_castFacing);
     }
 
     private void StartSheathe()
@@ -359,29 +403,105 @@ public class PlayerCombatController : MonoBehaviour
         }
     }
 
+    private IEnumerator FlyEnergyBall()
+    {
+        Animator animator = m_ani.Animator;
+        Transform hand = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.RightHand) : null;
+        Vector3 origin = hand != null ? hand.position : transform.position + Vector3.up * 1.2f;
+        Vector3 direction = m_castFacing;
+        ResolveAttackFacing(direction, energyBallRange, out _, out Collider target);
+
+        Vector3 point = origin;
+        m_energyBallEffect = BattleMagicFx.LaunchEnergyBall(point, out TrailRenderer trail);
+        // 발사 프레임에 손이 이미 적의 콜라이더에 닿아 있을 수 있습니다.
+        Collider obstacle = FindEnergyBallOverlap(point);
+        float remaining = energyBallRange;
+        while (obstacle == null && remaining > 0f)
+        {
+            yield return null;
+            if (GameManager.Instance?.IsTransitioningToBattle == true) break;
+            float step = Mathf.Min(remaining, energyBallSpeed * Time.deltaTime);
+            if (step <= 0f) continue;
+
+            if (target != null && target.enabled && target.gameObject.activeInHierarchy)
+            {
+                Vector3 towardTarget = target.bounds.center - point;
+                if (Vector3.Dot(direction, towardTarget) > 0f)
+                {
+                    float turn = energyBallHomingTurnSpeed * Mathf.Deg2Rad * Time.deltaTime;
+                    direction = Vector3.RotateTowards(direction, towardTarget.normalized, turn, 0f);
+                }
+                else target = null; // 지나친 대상으로 되돌아가지 않습니다.
+            }
+
+            int count = Physics.SphereCastNonAlloc(point, energyBallRadius, direction, m_energyBallHits, step,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float nearest = step;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit hit = m_energyBallHits[i];
+                if (hit.collider.transform.IsChildOf(transform) || hit.distance > nearest) continue;
+                nearest = hit.distance;
+                obstacle = hit.collider;
+            }
+
+            point += direction * nearest;
+            remaining -= step;
+            if (m_energyBallEffect != null) m_energyBallEffect.transform.position = point;
+        }
+
+        // 첫 틱에서 즉시 맞아도 StartCoroutine이 핸들을 저장한 뒤 정리합니다.
+        if (obstacle != null && point == origin) yield return null;
+        if (obstacle != null)
+        {
+            HitSparkFx.MagicImpact(point, Color.white, 0.7f);
+            EnemyController enemy = obstacle.GetComponentInParent<EnemyController>();
+            if (enableFieldStrike && enemy != null && enemy.isActiveAndEnabled && enemy.m_eData != null)
+                GameManager.Instance?.StartBattleTransition(enemy, transform, true);
+        }
+
+        BattleMagicFx.FinishProjectile(m_energyBallEffect, trail);
+        m_energyBallFlight = null;
+        m_energyBallEffect = null;
+    }
+
+    private Collider FindEnergyBallOverlap(Vector3 point)
+    {
+        int count = Physics.OverlapSphereNonAlloc(point, energyBallRadius, m_aimBuffer,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            if (!m_aimBuffer[i].transform.IsChildOf(transform)) return m_aimBuffer[i];
+        }
+        return null;
+    }
+
+    private void CancelEnergyBall()
+    {
+        if (m_energyBallFlight != null) StopCoroutine(m_energyBallFlight);
+        if (m_energyBallEffect != null) Destroy(m_energyBallEffect);
+        m_energyBallFlight = null;
+        m_energyBallEffect = null;
+    }
+
     // ==========================================
     // [4] 방향 결정 (입력 방향 + 자동 조준)
     // ==========================================
-    /// <summary>
-    /// 베는 방향을 정합니다. 우선순위: 근처 적 → 이동 입력 방향 → 현재 정면.
-    /// targetDistance: 적을 찾았으면 그 거리, 없으면 PositiveInfinity
-    /// </summary>
-    private Vector3 ResolveAttackFacing(out float targetDistance)
+    private Vector3 GetAttackDirection()
+    {
+        Vector3 desired = m_move.GetDesiredMoveDirection();
+        return desired != Vector3.zero ? desired : Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+    }
+
+    /// <summary>입력 방향 근처의 적을 찾습니다. 대상이 없으면 입력 방향을 반환합니다.</summary>
+    private Vector3 ResolveAttackFacing(Vector3 desired, float radius, out float targetDistance, out Collider target)
     {
         targetDistance = float.PositiveInfinity;
-
-        Vector3 desired = m_move.GetDesiredMoveDirection();
-        if (desired == Vector3.zero)
-        {
-            desired = transform.forward;
-            desired.y = 0f;
-            desired.Normalize();
-        }
-
-        if (autoAimRadius <= 0f) return desired;
+        target = null;
+        if (radius <= 0f) return desired;
 
         Vector3 origin = transform.position;
-        int count = Physics.OverlapSphereNonAlloc(origin, autoAimRadius, m_aimBuffer, autoAimLayers, QueryTriggerInteraction.Ignore);
+        int count = Physics.OverlapSphereNonAlloc(origin, radius, m_aimBuffer, autoAimLayers, QueryTriggerInteraction.Ignore);
         float minDot = Mathf.Cos(autoAimAngle * 0.5f * Mathf.Deg2Rad);
         float bestScore = float.PositiveInfinity;
         Vector3 bestDirection = desired;
@@ -407,6 +527,7 @@ public class PlayerCombatController : MonoBehaviour
                 bestScore = score;
                 bestDirection = direction;
                 targetDistance = distance;
+                target = col;
             }
         }
 

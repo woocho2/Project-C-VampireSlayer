@@ -16,7 +16,7 @@ public class TimeLineController : MonoBehaviour
     public void Signal_PlayBattleIntro()
     {
         if (BattleManager.Instance != null && BattleManager.Instance.EnemyUnits.Count > 0 && BattleUIManager.Instance != null)
-            BattleUIManager.Instance.PlayBattleStartUI(BattleManager.Instance.EnemyUnits[0].unitName);
+            BattleUIManager.Instance.PlayBattleStartUI();
     }
 
     public void Signal_MonsterNameEffect()

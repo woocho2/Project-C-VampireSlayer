@@ -21,6 +21,7 @@ MonoBehaviour:
   currentHealth: 600
   power: 80
   baseSpeed: 600
+  experienceReward: 10
   attackPatterns:
   - {fileID: 11400000, guid: e3e3bc64bbd903345997adc08bd450d5, type: 2}
   - {fileID: 11400000, guid: 35dc42ff6ac37f8478b954dbb20a31d8, type: 2}

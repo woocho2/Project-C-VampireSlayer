@@ -9,7 +9,7 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// 전투 화면 UI 전체를 관리합니다.
-///  - 인트로(경고 문구 깜빡임, 몬스터 이름 타이핑)
+///  - 전투 인트로에서 몬스터 이름 타이핑
 ///  - 행동 패널(공격/스킬 ↔ 회피/패링 버튼 전환), 안내 문구, 턴 순서 초상화
 ///    버튼 연결은 OpenPlayerCommands / BindDefenseCommands로만 합니다. (컨트롤러가 버튼을 직접 만지지 않음)
 ///  - 적 HP 바 (TrackEnemy로 지정한 적 한 명을 표시), 승리/패배 패널과 씬 이동 버튼
@@ -20,11 +20,7 @@ public class BattleUIManager : MonoBehaviour
 
     [Header("전투 시작 패널 UI")]
     public GameObject IntroPanel;
-    public TextMeshProUGUI[] warningTexts;
     public TextMeshProUGUI monsterNameText;
-
-    [Header("연출 설정")]
-    public float blinkSpeed = 5f;
 
     [Header("패널 UI")]
     [SerializeField] GameObject TurnPanel;
@@ -53,8 +49,7 @@ public class BattleUIManager : MonoBehaviour
     [SerializeField] private Button btn_parrying;
 
     [Header("턴 오더 UI 설정")]
-    public GameObject turnSlotPrefab;
-    public Transform turnSlotParent;
+    [SerializeField] private Image[] turnPortraits = System.Array.Empty<Image>();
 
     [Header("전투 알림 UI")]
     public GameObject actionNotificationPanel;
@@ -67,16 +62,33 @@ public class BattleUIManager : MonoBehaviour
     [SerializeField] private BattleSkillMenu skillMenu;
     internal BattleSkillMenu SkillMenu => skillMenu;
 
+    [Header("자유 조준 UI (비워 두면 실행 시 자동 생성)")]
+    [SerializeField] private BattleFreeAimUI freeAimUI;
+    internal BattleFreeAimUI FreeAimUI => EnsureFreeAimUI();
+
+    private BattleFreeAimUI EnsureFreeAimUI()
+    {
+        if (freeAimUI != null) return freeAimUI;
+        Canvas canvas = GetComponentInChildren<Canvas>(true) ?? FindAnyObjectByType<Canvas>();
+        if (canvas == null) return null;
+        TMP_FontAsset font = actionNotificationText != null ? actionNotificationText.font
+            : enemyNameReadout != null ? enemyNameReadout.font
+            : monsterNameText != null ? monsterNameText.font
+            : null;
+        freeAimUI = BattleFreeAimUI.CreateRuntime(canvas.transform, font);
+        return freeAimUI;
+    }
+
     internal void OpenSkillMenu(UnitController unit, System.Action<int> select)
     {
         if (skillMenu == null || skillMenu.IsOpen) return;
-        TurnPanel.transform.DOKill();
-        TurnPanel.SetActive(false);
+        ShowPlayerActionUI(false);
         skillMenu.Open(unit, select);
+        var target = BattleManager.Instance?.CurrentTarget;
+        if (target != null && BattleCameraManager.Instance != null)
+            BattleCameraManager.Instance.ShowShot(BattleCameraManager.Shot.SkillSelection, unit.transform, target.transform);
     }
 
-    private readonly float[] alphaLevels = { 1.0f, 0.92f, 0.84f, 0.76f, 0.68f };
-    private List<Image> spawnedPortraitSlots = new List<Image>();
     private UnitController m_trackedEnemy;
 
     // ==========================================
@@ -87,7 +99,7 @@ public class BattleUIManager : MonoBehaviour
         if (Instance == null)
         {
             Instance = this;
-            HideEnemyHPBar();
+            UIPanelTransition.HideImmediately(EnemyHealthRoot);
             if (EnemyHPBar != null) EnemyHPBar.onValueChanged.AddListener(RefreshEnemyHpReadout);
         }
         else Destroy(gameObject);
@@ -100,14 +112,16 @@ public class BattleUIManager : MonoBehaviour
 
     private void Start()
     {
-        InitializeTurnSlots();
+        foreach (Image portrait in turnPortraits)
+        {
+            if (portrait != null) portrait.transform.parent.gameObject.SetActive(false);
+        }
 
-        if (GamePanel != null) GamePanel.SetActive(false);
-        if (TurnPanel != null) TurnPanel.SetActive(false);
-        if (actionNotificationPanel != null) actionNotificationPanel.SetActive(false);
-
-        if (VictoryPanel != null) VictoryPanel.SetActive(false);
-        if (DefeatPanel != null) DefeatPanel.SetActive(false);
+        UIPanelTransition.HideImmediately(GamePanel);
+        UIPanelTransition.HideImmediately(TurnPanel);
+        UIPanelTransition.HideImmediately(actionNotificationPanel);
+        UIPanelTransition.HideImmediately(VictoryPanel);
+        UIPanelTransition.HideImmediately(DefeatPanel);
 
         // 결과 패널 버튼: 계속하기/홈 → 필드, 다시 도전 → 전투 다시 시작
         if (btn_resume != null) btn_resume.onClick.AddListener(LoadFieldScene);
@@ -115,49 +129,14 @@ public class BattleUIManager : MonoBehaviour
         if (btn_retry != null) btn_retry.onClick.AddListener(ReloadBattleScene);
     }
 
-    /// <summary>턴 순서 초상화 슬롯 5칸을 미리 만들어 둡니다.</summary>
-    private void InitializeTurnSlots()
-    {
-        if (turnSlotPrefab == null || turnSlotParent == null)
-        {
-            Debug.LogError("턴 슬롯 프리팹 또는 부모가 할당되지 않았습니다.");
-            return;
-        }
-
-        for (int i = 0; i < 5; i++)
-        {
-            GameObject slotGO = Instantiate(turnSlotPrefab, turnSlotParent);
-            if (i == 0 && slotGO.TryGetComponent<Outline>(out var currentTurnFrame))
-                currentTurnFrame.effectColor = new Color32(226, 185, 129, 255);
-            Image portraitImage = slotGO.transform.GetChild(0).GetComponent<Image>();
-
-            if (portraitImage != null)
-            {
-                spawnedPortraitSlots.Add(portraitImage);
-                slotGO.SetActive(false); // 초기 생성 시 숨김 처리
-            }
-        }
-    }
-
     // ==========================================
     // [2] 인트로 (BattleIntro 타임라인 시그널에서 호출)
     // ==========================================
-    /// <summary>인트로 패널을 켜고 경고 문구를 깜빡입니다. (enemyName은 현재 쓰지 않음 — 이름은 MonsterNameEffect에서 표시)</summary>
-    public void PlayBattleStartUI(string enemyName)
+    public void PlayBattleStartUI()
     {
         IntroPanel.SetActive(true);
         monsterNameText.gameObject.SetActive(false);
-        if (GamePanel != null) GamePanel.SetActive(false);
-
-        float duration = 1f / blinkSpeed;
-        foreach (var text in warningTexts)
-        {
-            if (text != null)
-            {
-                text.DOKill();
-                text.DOFade(0f, duration).SetLoops(-1, LoopType.Yoyo).SetEase(Ease.InOutSine);
-            }
-        }
+        UIPanelTransition.HideImmediately(GamePanel);
     }
 
     /// <summary>몬스터 이름을 한 글자씩 튀어나오듯 표시합니다.</summary>
@@ -203,14 +182,9 @@ public class BattleUIManager : MonoBehaviour
     /// <summary>인트로 패널을 닫고 전투 화면(GamePanel)을 켭니다.</summary>
     public void HideBattleStartUI()
     {
-        foreach (var text in warningTexts)
-        {
-            if (text != null) text.DOKill();
-        }
-
         if (monsterNameText != null) monsterNameText.DOKill();
         IntroPanel.SetActive(false);
-        if (GamePanel != null) GamePanel.SetActive(true);
+        UIPanelTransition.Show(GamePanel);
     }
 
     // ==========================================
@@ -259,52 +233,37 @@ public class BattleUIManager : MonoBehaviour
         button.interactable = interactable;
     }
 
-    /// <summary>행동 패널을 가로로 펼치거나(열기) 접습니다(닫기).</summary>
+    /// <summary>행동 종류를 먼저 바꾸고 Canvas에 설정한 전환을 재생합니다.</summary>
     public void ShowPlayerActionUI(bool isOpen, bool isPlayerTurn = true)
     {
-        if (TurnPanel != null)
+        if (isOpen)
         {
-            RectTransform panelRect = TurnPanel.GetComponent<RectTransform>();
-            panelRect.DOKill();
-
-            if (isOpen)
-            {
-                SwitchTurnButtons(isPlayerTurn);
-
-                TurnPanel.SetActive(true);
-                panelRect.localScale = new Vector3(0f, 1f, 1f);
-                panelRect.DOScaleX(1f, 0.3f).SetEase(Ease.OutBack);
-            }
-            else
-            {
-                panelRect.DOScaleX(0f, 0.2f).SetEase(Ease.InQuad).OnComplete(() =>
-                {
-                    TurnPanel.SetActive(false);
-                });
-            }
+            SwitchTurnButtons(isPlayerTurn);
+            UIPanelTransition.Show(TurnPanel);
         }
+        else UIPanelTransition.Hide(TurnPanel);
     }
 
-    /// <summary>앞으로의 행동 순서 초상화를 갱신합니다. 뒤로 갈수록 흐리게 표시합니다.</summary>
+    /// <summary>씬에 배치한 초상화 슬롯을 현재 행동자부터 순서대로 갱신합니다.</summary>
     public void UpdateTurnOrderUI(List<Sprite> turnSprites)
     {
-        if (spawnedPortraitSlots.Count == 0) return;
-
-        for (int i = 0; i < spawnedPortraitSlots.Count; i++)
+        for (int i = 0; i < turnPortraits.Length; i++)
         {
-            if (i < turnSprites.Count && turnSprites[i] != null)
-            {
-                spawnedPortraitSlots[i].transform.parent.gameObject.SetActive(true);
-                spawnedPortraitSlots[i].sprite = turnSprites[i];
+            Image portrait = turnPortraits[i];
+            if (portrait == null) continue;
 
-                Color slotColor = spawnedPortraitSlots[i].color;
-                slotColor.a = alphaLevels[i];
-                spawnedPortraitSlots[i].color = slotColor;
-            }
-            else
+            GameObject row = portrait.transform.parent.gameObject;
+            bool hasPortrait = i < turnSprites.Count && turnSprites[i] != null;
+            if (!hasPortrait)
             {
-                spawnedPortraitSlots[i].transform.parent.gameObject.SetActive(false);
+                row.SetActive(false);
+                continue;
             }
+            if (row.activeSelf && portrait.sprite == turnSprites[i]) continue;
+
+            portrait.sprite = turnSprites[i];
+            row.SetActive(true);
+            UIPanelTransition.Emphasize(portrait.gameObject);
         }
     }
 
@@ -313,21 +272,14 @@ public class BattleUIManager : MonoBehaviour
     {
         if (actionNotificationPanel != null && actionNotificationText != null)
         {
-            actionNotificationPanel.SetActive(true);
             actionNotificationText.text = message;
-
-            actionNotificationText.transform.DOKill();
-            actionNotificationText.transform.localScale = Vector3.one * 0.5f;
-            actionNotificationText.transform.DOScale(Vector3.one, 0.3f).SetEase(Ease.OutBack);
+            UIPanelTransition.Show(actionNotificationPanel);
         }
     }
 
     public void HideActionNotification()
     {
-        if (actionNotificationPanel != null)
-        {
-            actionNotificationPanel.SetActive(false);
-        }
+        UIPanelTransition.Hide(actionNotificationPanel);
     }
 
     // ==========================================
@@ -363,25 +315,28 @@ public class BattleUIManager : MonoBehaviour
     {
         if (EnemyHPBar != null)
         {
+            EnemyHPBar.DOKill();
             if (enemyNameReadout != null) enemyNameReadout.text = enemyName ?? "";
-            EnemyHealthRoot.SetActive(true);
             EnemyHPBar.maxValue = maxHP;
             EnemyHPBar.value = currentHP;
             RefreshEnemyHpReadout(EnemyHPBar.value);
+            UIPanelTransition.Show(EnemyHealthRoot);
         }
     }
 
     /// <summary>적이 데미지를 입으면 HP 바를 0.3초 동안 부드럽게 깎습니다.</summary>
     private void UpdateEnemyHPBar(float currentHP)
     {
-        if (EnemyHPBar != null && EnemyHPBar.gameObject.activeInHierarchy)
-            EnemyHPBar.DOValue(currentHP, 0.3f).SetEase(Ease.OutCubic);
+        if (EnemyHPBar == null || !EnemyHPBar.gameObject.activeInHierarchy) return;
+        EnemyHPBar.DOKill();
+        float duration = currentHP <= 0 ? .14f : .3f;
+        EnemyHPBar.DOValue(currentHP, duration).SetEase(Ease.OutCubic).SetUpdate(true).SetLink(EnemyHPBar.gameObject);
     }
 
     /// <summary>적이 쓰러지면 HP 바를 숨깁니다.</summary>
     public void HideEnemyHPBar()
     {
-        if (EnemyHealthRoot != null) EnemyHealthRoot.SetActive(false);
+        UIPanelTransition.Hide(EnemyHealthRoot);
     }
 
     private void RefreshEnemyHpReadout(float hp)
@@ -396,26 +351,27 @@ public class BattleUIManager : MonoBehaviour
     public void ShowVictoryPanel()
     {
         HideAllPanels();
-        if (VictoryPanel != null) VictoryPanel.SetActive(true);
+        UIPanelTransition.Show(VictoryPanel);
     }
 
     public void ShowDefeatPanel()
     {
         HideAllPanels();
-        if (DefeatPanel != null) DefeatPanel.SetActive(true);
+        UIPanelTransition.Show(DefeatPanel);
     }
 
     private void HideAllPanels()
     {
         if (skillMenu != null) skillMenu.Close();
         if (skillTiming != null) skillTiming.Cancel();
+        if (freeAimUI != null) freeAimUI.Hide();
         if (IntroPanel != null) IntroPanel.SetActive(false);
-        if (GamePanel != null) GamePanel.SetActive(false);
-        if (TurnPanel != null) TurnPanel.SetActive(false);
-        if (actionNotificationPanel != null) actionNotificationPanel.SetActive(false);
+        UIPanelTransition.Hide(GamePanel);
+        UIPanelTransition.Hide(TurnPanel);
+        UIPanelTransition.Hide(actionNotificationPanel);
         HideEnemyHPBar();
-        if (VictoryPanel != null) VictoryPanel.SetActive(false);
-        if (DefeatPanel != null) DefeatPanel.SetActive(false);
+        UIPanelTransition.Hide(VictoryPanel);
+        UIPanelTransition.Hide(DefeatPanel);
     }
 
     private void LoadFieldScene()

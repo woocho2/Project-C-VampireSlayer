@@ -13,11 +13,6 @@ public class EnemyController : MonoBehaviour
     [Header("에너미 데이터")]
     public EnemyDataSO m_eData; // 몬스터의 능력치와 설정값(이동 속도, 시야각 등)을 담은 데이터 파일
 
-    [SerializeField, Tooltip("이 필드 배치의 적을 처음 처치하면 파티 레벨 2를 해금합니다.")]
-    private bool grantsStartingLevelUp;
-
-    internal bool GrantsStartingLevelUp => grantsStartingLevelUp;
-
     [Header("대상 설정")]
     public Transform playerTarget; // 몬스터가 추적해야 할 플레이어의 위치 정보
 

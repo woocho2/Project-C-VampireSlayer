@@ -18,19 +18,43 @@ MonoBehaviour:
   playerturnSprite: {fileID: 21300000, guid: 237feedaa70accf4094461aa81fb5e77, type: 3}
   facePortrait: {fileID: 21300000, guid: 1b72eb1f849770a4798db9d648515878, type: 2}
   previewAnimator: {fileID: 9100000, guid: e393f8eb41cd0d7489c0202311e8faa3, type: 2}
-  maxHealth: 100
-  currentHealth: 100
+  skillSelectionYawOffset: 0
+  deathState: Base Layer.David@Die
+  maxHealth: 150
+  currentHealth: 150
   maxAP: 10
   currentAP: 2
-  power: 15
+  power: 12
   defense: 5
   baseSpeed: 200
+  healthPerLevel: 20
+  attackGrowthInterval: 2
+  attackGrowthAmount: 1
+  defenseGrowthInterval: 3
+  defenseGrowthAmount: 5
+  twinEnergyBolts: 0
+  freeAimStyle: 0
+  freeAimApCost: 1
+  freeAimDamageMultiplier: 0.5
+  freeAimCooldown: 0.28
+  freeAimWeaponPrefab: {fileID: 0}
   apGainOnAttack: 1
   apGainOnParry: 1
   battleSkills:
-  - displayName: "스킬 1"
+  - displayName: "\uC2A4\uD0AC 1"
     apCost: 2
+    requiredLevel: 1
     damageMultiplier: 2
+    timingPattern:
+    - secondsPerTurn: 0.98
+      startDegrees: 98
+      sweepDegrees: 72
+      counterclockwise: 0
+    - secondsPerTurn: 1.14
+      startDegrees: 204
+      sweepDegrees: 62
+      counterclockwise: 0
+    extraApproachDistance: 0.55
     clip: {fileID: 7400000, guid: e76f8cab822efb84bb0c05c23c7099e4, type: 2}
     animatorState: Base Layer.David@Skill1
     hitPoint: 0.45
@@ -39,6 +63,7 @@ MonoBehaviour:
     - 0.445
     - 0.655
     - 0.82
+    animSpeed: 1.3
     advanceOverClip:
       serializedVersion: 2
       m_Curve:
@@ -62,7 +87,7 @@ MonoBehaviour:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 0.2
-        value: -0.01
+        value: 0.44
         inSlope: 0.83333
         outSlope: 0.83333
         tangentMode: 0
@@ -71,7 +96,7 @@ MonoBehaviour:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 0.3
-        value: 0.24
+        value: 0.69
         inSlope: 2.59615
         outSlope: 2.59615
         tangentMode: 0
@@ -80,7 +105,7 @@ MonoBehaviour:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 0.4
-        value: 0.51
+        value: 0.96
         inSlope: 2.54118
         outSlope: 2.54118
         tangentMode: 0
@@ -89,7 +114,7 @@ MonoBehaviour:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 0.45
-        value: 0.63
+        value: 1.08
         inSlope: 2.496
         outSlope: 2.496
         tangentMode: 0
@@ -98,7 +123,7 @@ MonoBehaviour:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 0.5
-        value: 0.76
+        value: 1.21
         inSlope: 3.12
         outSlope: 3.12
         tangentMode: 0
@@ -107,7 +132,7 @@ MonoBehaviour:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 0.6
-        value: 1.15
+        value: 1.6
         inSlope: 3.79737
         outSlope: 3.79737
         tangentMode: 0
@@ -116,7 +141,7 @@ MonoBehaviour:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 0.7
-        value: 1.52
+        value: 1.97
         inSlope: 0
         outSlope: 0
         tangentMode: 0
@@ -125,7 +150,7 @@ MonoBehaviour:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 0.8
-        value: 1.47
+        value: 1.92
         inSlope: -0.78261
         outSlope: -0.78261
         tangentMode: 0
@@ -134,7 +159,7 @@ MonoBehaviour:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 0.9
-        value: 1.29
+        value: 1.74
         inSlope: -0.65455
         outSlope: -0.65455
         tangentMode: 0
@@ -143,7 +168,7 @@ MonoBehaviour:
         outWeight: 0.33333334
       - serializedVersion: 3
         time: 1
-        value: 1.25
+        value: 1.7
         inSlope: 0
         outSlope: 0
         tangentMode: 0
@@ -483,12 +508,24 @@ MonoBehaviour:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    animSpeed: 1.3
     strongHit: 0
-  - displayName: "스킬 2"
+  - displayName: "\uC2A4\uD0AC 2"
     apCost: 5
     requiredLevel: 2
     damageMultiplier: 3.5
+    timingPattern:
+    - secondsPerTurn: 1.07
+      startDegrees: 145
+      sweepDegrees: 66
+      counterclockwise: 0
+    - secondsPerTurn: 0.95
+      startDegrees: 180
+      sweepDegrees: 58
+      counterclockwise: 1
+    - secondsPerTurn: 0.93
+      startDegrees: 232
+      sweepDegrees: 58
+      counterclockwise: 0
     clip: {fileID: -203655887218126122, guid: 215a8a272557e0e48926ac47c9d71f6e, type: 3}
     animatorState: Base Layer.David@Skill2
     hitPoint: 0.6
@@ -497,6 +534,7 @@ MonoBehaviour:
     - 0.375
     - 0.6
     - 0.79
+    animSpeed: 1.3
     advanceOverClip:
       serializedVersion: 2
       m_Curve:
@@ -1049,7 +1087,6 @@ MonoBehaviour:
       m_PreInfinity: 2
       m_PostInfinity: 2
       m_RotationOrder: 4
-    animSpeed: 1.3
     strongHit: 1
   walkSpeed: 4
   runSpeed: 10

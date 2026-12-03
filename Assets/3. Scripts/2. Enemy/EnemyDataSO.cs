@@ -27,6 +27,8 @@ public class EnemyDataSO : ScriptableObject
     public int power;
     [Tooltip("행동 속도: 행동값 = 10000 / 속도. 클수록 턴이 자주 옵니다.")]
     public int baseSpeed;
+    [Min(0), Tooltip("전투에서 이 몬스터를 처치하고 승리했을 때 받는 경험치")]
+    public int experienceReward = 10;
 
     [Header("전투 공격 패턴")]
     [Tooltip("적 턴마다 이 목록에서 조건과 가중치에 따라 하나를 골라 사용합니다. 비어 있으면 기본 공격(EnemyAttack 타임라인)으로 공격합니다.")]

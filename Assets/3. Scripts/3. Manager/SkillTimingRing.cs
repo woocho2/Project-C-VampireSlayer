@@ -9,6 +9,15 @@ public sealed class SkillTimingRing : MaskableGraphic
     [SerializeField, Range(0f, 360f)] private float startDegrees;
     [SerializeField, Range(0f, 360f)] private float sweepDegrees = 360f;
 
+    internal Vector2 Window => new Vector2(startDegrees, sweepDegrees);
+
+    internal void SetWindow(float start, float sweep)
+    {
+        startDegrees = Mathf.Repeat(start, 360f);
+        sweepDegrees = Mathf.Clamp(sweep, 0f, 360f);
+        SetVerticesDirty();
+    }
+
     internal bool ContainsAngle(float clockwiseDegrees) =>
         sweepDegrees > 0f && Mathf.Repeat(clockwiseDegrees - startDegrees, 360f) <= sweepDegrees;
 
