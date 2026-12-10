@@ -16,6 +16,8 @@ public static class HitSparkFx
     private static readonly Color ParryGold = new Color(1f, 0.78f, 0.38f);
     private static readonly Color CounterWhite = new Color(1f, 0.95f, 0.9f);
     private static readonly Color CounterAccent = new Color(1f, 0.55f, 0.3f);
+    private static readonly Color HealEmerald = new Color(0.35f, 0.90f, 0.68f);
+    private static readonly Color HealGold = new Color(0.95f, 0.85f, 0.52f);
 
     // 크기 변화: 확 커졌다가 사라짐 / 점점 퍼짐 / 베기 자국은 길게 뻗고 얇아지며 사라짐
     private static readonly AnimationCurve PopCurve = new AnimationCurve(new Keyframe(0f, 0.4f), new Keyframe(0.15f, 1f), new Keyframe(1f, 0f));
@@ -57,6 +59,40 @@ public static class HitSparkFx
         Burst(p, Shape.Ring, CounterAccent, size: 0.4f * view, life: 0.28f, angle: 0f, GrowCurve);
         Sparks(p, CounterAccent, count: Mathf.RoundToInt(30 * scale), minSpeed: 1f * view, maxSpeed: 2.4f * view,
                minLife: 0.2f, maxLife: 0.4f, size: 0.014f * view);
+    }
+
+    /// <summary>치유 석상 상호작용 시 성소 빛·고리·상승 입자 연출 (대화 중 TimeScale=0에서도 재생)</summary>
+    public static void HealingBlessing(Vector3 origin)
+    {
+        if (!TryGetCamera(out Camera cam) || !EnsureMaterials()) return;
+
+        Vector3 center = Front(cam, origin + Vector3.up * 1.1f);
+        float view = ViewHeight(cam, center);
+        Burst(center, Shape.Glow, HealEmerald, size: 0.36f * view, life: 0.65f, angle: 0f, PopCurve, unscaledTime: true);
+        Burst(center, Shape.Star, HealGold, size: 0.32f * view, life: 0.50f, angle: Random.Range(0f, 45f), PopCurve, unscaledTime: true);
+        Burst(center, Shape.Ring, HealEmerald, size: 0.48f * view, life: 0.75f, angle: 0f, GrowCurve, unscaledTime: true);
+        RisingMotes(center, HealEmerald, count: 16, view: view);
+        RisingMotes(center, HealGold, count: 10, view: view);
+    }
+
+    private static void RisingMotes(Vector3 p, Color color, int count, float view)
+    {
+        ParticleSystem ps = Create("HealingFx_Motes", p, Shape.Glow);
+        ParticleSystem.MainModule main = ps.main;
+        main.useUnscaledTime = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.65f, 1.15f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.22f * view, 0.55f * view);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.012f * view, 0.024f * view);
+        main.startColor = color;
+        main.gravityModifier = -0.35f;
+
+        ParticleSystem.ShapeModule shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Sphere;
+        shape.radius = 0.35f;
+
+        Fade(ps);
+        Emit(ps, count);
     }
 
     internal static GameObject CreateEnergyBall(Vector3 point, Color color, float size)
@@ -118,10 +154,11 @@ public static class HitSparkFx
     }
 
     /// <summary>제자리에서 한 번 터지는 빛 (섬광·십자 빛·충격 고리)</summary>
-    private static void Burst(Vector3 p, Shape shape, Color color, float size, float life, float angle, AnimationCurve sizeCurve, Transform anchor = null)
+    private static void Burst(Vector3 p, Shape shape, Color color, float size, float life, float angle, AnimationCurve sizeCurve, Transform anchor = null, bool unscaledTime = false)
     {
         ParticleSystem ps = Create("HitFx_" + shape, p, shape);
         ParticleSystem.MainModule main = ps.main;
+        main.useUnscaledTime = unscaledTime;
         main.startLifetime = life;
         main.startSize = size;
         main.startRotation = angle * Mathf.Deg2Rad;

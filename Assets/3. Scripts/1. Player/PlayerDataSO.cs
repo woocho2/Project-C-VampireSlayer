@@ -7,6 +7,14 @@ public enum FreeAimStyle
     Icicle = 1
 }
 
+public enum CharacterStatType
+{
+    Vitality = 0, // 체력
+    Power = 1,    // 무력
+    Defense = 2,  // 방어력
+    Luck = 3      // 행운 (크리티컬)
+}
+
 /// <summary>
 /// 파티원 한 명의 데이터 (Create → TurnBased → Player Data).
 /// 이름·프리팹·전투 스탯·필드 이동 수치를 캐릭터마다 에셋으로 관리합니다.
@@ -52,19 +60,59 @@ public class PlayerDataSO : ScriptableObject
     [Tooltip("행동 속도: 행동값 = 10000 / 속도. 클수록 턴이 자주 옵니다.")]
     public int baseSpeed = 5;
 
-    [Header("레벨 성장")]
-    [SerializeField, Min(0)] private int healthPerLevel;
-    [SerializeField, Min(1)] private int attackGrowthInterval = 1;
-    [SerializeField, Min(0f)] private float attackGrowthAmount;
-    [SerializeField, Min(1)] private int defenseGrowthInterval = 1;
-    [SerializeField, Min(0f)] private float defenseGrowthAmount;
+    [Header("초기 투자 스탯 (총합 10) & 캐릭터 가중치")]
+    [SerializeField, Min(0)] public int baseVitality = 5;
+    [SerializeField, Min(0)] public int basePower = 2;
+    [SerializeField, Min(0)] public int baseDefense = 3;
+    [SerializeField, Min(0)] public int baseLuck = 0;
+    [SerializeField, Min(0.1f)] public float vitalityWeight = 1.25f;
+    [SerializeField, Min(0.1f)] public float powerWeight = 1.0f;
+    [SerializeField, Min(0.1f)] public float defenseWeight = 1.15f;
+    [SerializeField, Min(0.1f)] public float luckWeight = 0.8f;
 
-    public int MaxHealthAtLevel(int level) => maxHealth + Mathf.Max(0, level - 1) * healthPerLevel;
-    public float AttackAtLevel(int level) => power + GrowthSteps(level, attackGrowthInterval) * attackGrowthAmount;
-    public float DefenseAtLevel(int level) => defense + GrowthSteps(level, defenseGrowthInterval) * defenseGrowthAmount;
+    public const int MaxStatValue = 300;
 
-    private static int GrowthSteps(int level, int interval) =>
-        Mathf.Max(0, level - 1) / Mathf.Max(1, interval);
+    public static int GetStatUpgradeCost(int currentStat) => 1;
+
+    private static float LinearProgress(int stat) => Mathf.Clamp(stat, 0, MaxStatValue) / (float)MaxStatValue;
+
+    public int GetBaseStat(CharacterStatType type) => type switch
+    {
+        CharacterStatType.Vitality => Mathf.Max(0, baseVitality),
+        CharacterStatType.Power => Mathf.Max(0, basePower),
+        CharacterStatType.Defense => Mathf.Max(0, baseDefense),
+        CharacterStatType.Luck => Mathf.Max(0, baseLuck),
+        _ => 0
+    };
+
+    public float GetStatWeight(CharacterStatType type) => type switch
+    {
+        CharacterStatType.Vitality => Mathf.Max(0.1f, vitalityWeight),
+        CharacterStatType.Power => Mathf.Max(0.1f, powerWeight),
+        CharacterStatType.Defense => Mathf.Max(0.1f, defenseWeight),
+        CharacterStatType.Luck => Mathf.Max(0.1f, luckWeight),
+        _ => 1f
+    };
+
+    /// <summary>체력 0 = 100 → 300 = 2100 (스탯 1당 +6.67, 가중치 1.0 기준 균일 상승)</summary>
+    public int ComputeMaxHealth(int vitalityStat) =>
+        Mathf.Max(1, Mathf.RoundToInt((100f + 2000f * LinearProgress(vitalityStat)) * GetStatWeight(CharacterStatType.Vitality)));
+
+    /// <summary>무력 0 = 10 → 300 = 640 (스탯 1당 +2.1, 가중치 1.0 기준 균일 상승)</summary>
+    public int ComputeAttack(int powerStat) =>
+        Mathf.Max(1, Mathf.RoundToInt((10f + 630f * LinearProgress(powerStat)) * GetStatWeight(CharacterStatType.Power)));
+
+    /// <summary>방어력 0 = 0 → 300 = 210 (스탯 1당 +0.7, 가중치 1.0 기준 균일 상승)</summary>
+    public int ComputeDefense(int defenseStat) =>
+        Mathf.Max(0, Mathf.RoundToInt((210f * LinearProgress(defenseStat)) * GetStatWeight(CharacterStatType.Defense)));
+
+    /// <summary>행운 0 = 0% → 300 = 40% (가중치 1.0 기준 균일 상승)</summary>
+    public float ComputeCritChance(int luckStat) =>
+        Mathf.Clamp01(0.40f * LinearProgress(luckStat) * GetStatWeight(CharacterStatType.Luck));
+
+    public int MaxHealthAtLevel(int level) => ComputeMaxHealth(baseVitality);
+    public int AttackAtLevel(int level) => ComputeAttack(basePower);
+    public int DefenseAtLevel(int level) => ComputeDefense(baseDefense);
 
     [Header("전투 기본 공격")]
     [Tooltip("전투 기본 공격으로 두 발의 에너지볼을 발사합니다.")]

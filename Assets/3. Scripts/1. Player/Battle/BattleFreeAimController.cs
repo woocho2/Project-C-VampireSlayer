@@ -231,12 +231,12 @@ public sealed class BattleFreeAimController : MonoBehaviour
 
         if (!landedOnEnemy) return;
 
-        int damage = BattleDamage.Outgoing(m_unit, DamageMultiplier, DamageSource.FreeAim);
+        int damage = BattleDamage.Outgoing(m_unit, DamageMultiplier, DamageSource.FreeAim, out bool isCrit);
         BattleManager bm = BattleManager.Instance;
         if (bm != null) bm.CurrentTarget = hitEnemy;
         BattleUIManager.Instance?.TrackEnemy(hitEnemy);
 
-        bool died = hitEnemy.TakeDamage(damage);
+        bool died = hitEnemy.TakeDamage(damage, ignoreDefense: false, isCritical: isCrit);
 
         Vector3 pushDir = hitPoint - muzzlePos;
         pushDir.y = 0f;

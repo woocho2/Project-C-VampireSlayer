@@ -80,33 +80,34 @@ public static class TimeWarpFx
     // ==========================================
     /// <param name="point">맞은 자리 (월드 위치, 예: 몬스터의 가슴)</param>
     /// <param name="scale">전체 크기 배율 (협공처럼 큰 한 방은 1보다 크게)</param>
-    public static void Counter(Vector3 point, float scale = 1f)
+    /// <param name="holdSeconds">정지가 풀리며 파편·충격파가 튕겨 나오는 시점(현실 초)</param>
+    public static void Counter(Vector3 point, float scale = 1f, float holdSeconds = 0.22f)
     {
         Camera cam = Camera.main;
         if (!EnsureReady(cam)) return;
 
         Vector3 p = HitSparkFx.Front(cam, point);
         float view = HitSparkFx.ViewHeight(cam, p);
-        const float release = 0.22f; // 정지가 풀리고 튕겨 나오는 순간(현실 초)
+        float release = Mathf.Max(0.10f, holdSeconds); // 정지가 풀리고 튕겨 나오는 순간(현실 초)
 
-        var w = new Warp { desat = 1f, chroma = 1f, vignette = 0.3f, flash = 3f, ripple = 0.006f };
-        Sequence warp = PlayWarp(p, view, radius: 0.3f * scale, ringWidth: 0.06f * scale, w, length: 0.85f);
+        var w = new Warp { desat = 1f, chroma = 1f, vignette = 0.38f, flash = 3.2f, ripple = 0.007f };
+        Sequence warp = PlayWarp(p, view, radius: 0.32f * scale, ringWidth: 0.065f * scale, w, length: release + 0.65f);
         warp.Insert(0f, To(() => w.flash, v => w.flash = v, 0f, 0.1f, Ease.OutQuad))
-            .Insert(0f, To(() => w.swirl, v => w.swirl = v, 1.7f, 0.1f, Ease.OutCubic))
-            .Insert(0f, To(() => w.pinch, v => w.pinch = v, 0.45f, 0.1f, Ease.OutCubic))
-            .Insert(release, To(() => w.swirl, v => w.swirl = v, -0.5f, 0.09f, Ease.OutQuad))
-            .Insert(release, To(() => w.pinch, v => w.pinch = v, -0.25f, 0.08f, Ease.OutQuad))
+            .Insert(0f, To(() => w.swirl, v => w.swirl = v, 1.85f, 0.1f, Ease.OutCubic))
+            .Insert(0f, To(() => w.pinch, v => w.pinch = v, 0.52f, 0.1f, Ease.OutCubic))
+            .Insert(release, To(() => w.swirl, v => w.swirl = v, -0.58f, 0.09f, Ease.OutQuad))
+            .Insert(release, To(() => w.pinch, v => w.pinch = v, -0.3f, 0.08f, Ease.OutQuad))
             .Insert(release + 0.09f, To(() => w.swirl, v => w.swirl = v, 0f, 0.35f, Ease.OutQuad))
             .Insert(release + 0.08f, To(() => w.pinch, v => w.pinch = v, 0f, 0.35f, Ease.OutQuad))
             .Insert(release, To(() => w.ripple, v => w.ripple = v, 0f, 0.12f, Ease.InQuad))
-            .Insert(release, To(() => w.ringRadius, v => w.ringRadius = v, 1f * scale, 0.5f, Ease.OutCubic))
-            .Insert(release, DOTween.To(v => w.ringStrength = v, 0.06f, 0f, 0.5f).SetEase(Ease.InQuad))
-            .Insert(release, To(() => w.chroma, v => w.chroma = v, 0f, 0.5f, Ease.InQuad))
-            .Insert(release + 0.04f, To(() => w.desat, v => w.desat = v, 0f, 0.45f, Ease.InQuad))
-            .Insert(release + 0.04f, To(() => w.vignette, v => w.vignette = v, 0f, 0.45f, Ease.InQuad));
+            .Insert(release, To(() => w.ringRadius, v => w.ringRadius = v, 1.08f * scale, 0.48f, Ease.OutCubic))
+            .Insert(release, DOTween.To(v => w.ringStrength = v, 0.07f, 0f, 0.48f).SetEase(Ease.InQuad))
+            .Insert(release, To(() => w.chroma, v => w.chroma = v, 0f, 0.48f, Ease.InQuad))
+            .Insert(release + 0.03f, To(() => w.desat, v => w.desat = v, 0f, 0.42f, Ease.InQuad))
+            .Insert(release + 0.03f, To(() => w.vignette, v => w.vignette = v, 0f, 0.42f, Ease.InQuad));
 
-        Flare(p, view, width: 0.6f * scale, height: 0.014f, life: 0.12f, Color.white);
-        Shards(p, view, count: Mathf.RoundToInt(32 * scale), speed: (0.9f, 2.4f), life: (0.3f, 0.6f), size: 0.012f, delay: release);
+        Flare(p, view, width: 0.65f * scale, height: 0.015f, life: 0.14f, Color.white);
+        Shards(p, view, count: Mathf.RoundToInt(36 * scale), speed: (1.0f, 2.6f), life: (0.28f, 0.55f), size: 0.013f, delay: release);
     }
 
     // ==========================================

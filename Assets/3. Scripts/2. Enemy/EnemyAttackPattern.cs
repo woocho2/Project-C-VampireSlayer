@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 using UnityEngine.Timeline;
 
@@ -46,7 +45,15 @@ public class EnemyAttackPattern : ScriptableObject
     /// <summary>타임라인 마커 영역의 타격 마커들을 시간순으로 돌려줍니다.</summary>
     public List<EnemyHitMarker> GetHitMarkers()
     {
-        if (timeline == null || timeline.markerTrack == null) return new List<EnemyHitMarker>();
-        return timeline.markerTrack.GetMarkers().OfType<EnemyHitMarker>().OrderBy(m => m.time).ToList();
+        var result = new List<EnemyHitMarker>();
+        if (timeline == null || timeline.markerTrack == null) return result;
+
+        foreach (IMarker marker in timeline.markerTrack.GetMarkers())
+        {
+            if (marker is EnemyHitMarker hitMarker)
+                result.Add(hitMarker);
+        }
+        result.Sort((a, b) => a.time.CompareTo(b.time));
+        return result;
     }
 }

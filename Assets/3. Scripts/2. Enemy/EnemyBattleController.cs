@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using System.Linq;
 using DG.Tweening;
 using Unity.Cinemachine;
 using UnityEngine;
@@ -24,13 +23,28 @@ using UnityEngine.Timeline;
 [RequireComponent(typeof(UnitController))]
 public class EnemyBattleController : MonoBehaviour
 {
+    private static readonly int DoAttackHash = Animator.StringToHash("DoAttack");
+
     private UnitController m_unitEnemy;
     private Animator m_ani;
+    private Camera m_mainCamera;
     private EnemyAttackPattern m_lastPattern;
     private Coroutine m_hideNotice;
     private bool m_ownsCounterSlowMotion;
     private bool m_basicAttackParried;
     private Transform m_partyDefendAnchor;
+    private readonly List<Renderer> m_hiddenRenderers = new List<Renderer>();
+    private readonly List<EnemyAttackPattern> m_usablePatterns = new List<EnemyAttackPattern>(8);
+    private readonly List<UnitController> m_victimsScratch = new List<UnitController>(4);
+
+    private Camera MainCamera
+    {
+        get
+        {
+            if (m_mainCamera == null) m_mainCamera = Camera.main;
+            return m_mainCamera;
+        }
+    }
 
     public enum QTEResult { None, Dodged, Parried }
 
@@ -50,6 +64,8 @@ public class EnemyBattleController : MonoBehaviour
     private float readyDelay = 1.0f;
     [SerializeField, Tooltip("몬스터가 대상 앞에 도착한 뒤 공격 모션을 시작하기까지 숨 고르는 시간(초)")]
     private float windupDelay = 0.3f;
+    [SerializeField, Min(0f), Tooltip("순간이동으로 대상 앞에 나타난 뒤 패턴을 시전하기 전 플레이어가 인지할 시간(초)")]
+    private float teleportAttackDelay = 0.5f;
 
     [Header("타격 연출 (마커의 effect)")]
     [SerializeField, Tooltip("공간 출렁임 세기 (0~1)")]
@@ -73,12 +89,16 @@ public class EnemyBattleController : MonoBehaviour
     private HitFxStyle hitFxStyle = HitFxStyle.TimeWarp;
     [FormerlySerializedAs("parrySlowScale")]
     [SerializeField, Range(0.01f, 1f), Tooltip("반격 직전의 배속 비율")]
-    private float counterLeadSlowScale = 0.1f;
+    private float counterLeadSlowScale = 0.03f;
     [FormerlySerializedAs("finalParrySlowHold")]
     [SerializeField, Min(0f), Tooltip("반격 직전 느린 속도를 유지하는 현실 시간(초)")]
-    private float counterLeadSlowHold = 0.24f;
+    private float counterLeadSlowHold = 0.26f;
     [SerializeField, Min(0f), Tooltip("반격 직전 원래 속도로 돌아오는 현실 시간(초)")]
-    private float counterLeadSlowRecovery = 0.16f;
+    private float counterLeadSlowRecovery = 0.10f;
+    [SerializeField, Range(1f, 2f), Tooltip("반격 정지가 풀리며 돌진할 때 순간적으로 튀어 오르는 시간 가속 배율 (33원정대 느낌)")]
+    private float counterSurgeOvershoot = 1.45f;
+    [SerializeField, Min(0.02f), Tooltip("반격 가속 후 일반 속도로 안착하는 현실 시간(초)")]
+    private float counterSurgeSettle = 0.16f;
     [SerializeField, Tooltip("칼이 맞부딪히는 높이(m)와 막는 캐릭터 앞쪽 거리(m)")]
     private Vector2 parryClashOffset = new Vector2(1.3f, 0.6f);
 
@@ -88,7 +108,7 @@ public class EnemyBattleController : MonoBehaviour
     [SerializeField, Tooltip("반격 데미지 = 플레이어 공격력 × 이 값")]
     private float counterDamageMultiplier = 1.5f;
     [SerializeField, Tooltip("반격할 때 플레이어 공격 모션 재생 속도 (빠를수록 즉각적)")]
-    private float counterAnimSpeed = 1.5f;
+    private float counterAnimSpeed = 1.6f;
     [SerializeField, Tooltip("공격 모션 시작부터 타격까지 시간(초, 1배속 기준). PlayerAttack 타임라인의 DoAttack→데미지 간격과 같은 1초")]
     private float counterHitDelay = 1.0f;
     [SerializeField, Tooltip("타격 후 자세를 거두는 시간(초, 1배속 기준)")]
@@ -96,11 +116,15 @@ public class EnemyBattleController : MonoBehaviour
     [SerializeField, Tooltip("이 거리(m)보다 멀면 반격 전에 순식간에 붙습니다.")]
     private float counterReach = 1.6f;
     [SerializeField, Range(0.01f, 1f), Tooltip("반격 피해를 주는 순간의 배속 비율")]
-    private float counterImpactSlowScale = 0.05f;
+    private float counterImpactSlowScale = 0.015f;
     [SerializeField, Min(0f), Tooltip("반격 타격 후 원래 속도로 돌아오는 현실 시간(초)")]
-    private float counterImpactSlowRecovery = 0.12f;
+    private float counterImpactSlowRecovery = 0.10f;
     [SerializeField, Min(0f), Tooltip("반격 타격 순간 느린 속도를 유지하는 현실 시간(초)")]
-    private float counterHitStop = 0.12f;
+    private float counterHitStop = 0.22f;
+    [SerializeField, Range(0.05f, 1f), Tooltip("반격 타격 직전 예비동작에서 잠깐 감속하는 배율 (정적→가속 대비 강조)")]
+    private float counterPreImpactSlowScale = 0.28f;
+    [SerializeField, Min(0f), Tooltip("타격 몇 초(게임 시간) 전부터 직전 감속에 들어갈지")]
+    private float counterPreImpactLead = 0.14f;
 
     [Header("협공 (아군 전체 패턴의 모든 타를 패링했을 때)")]
     [SerializeField, Tooltip("아군 전체 공격(포효 등)을 모두 패링하면, 반격 대신 살아 있는 아군 모두가 함께 달려들어 벱니다. 데미지 = 각자의 반격 데미지 합")]
@@ -110,11 +134,15 @@ public class EnemyBattleController : MonoBehaviour
     [SerializeField, Tooltip("캐릭터마다 베기 시작을 이만큼씩 어긋나게 해서 '함께 몰아치는' 느낌을 냄(초)")]
     private float partyCounterStagger = 0.08f;
     [SerializeField, Tooltip("협공 타격 순간 시간이 거의 멈추는 길이(현실 초). 일반 반격보다 길게")]
-    private float partyCounterHitStop = 0.2f;
+    private float partyCounterHitStop = 0.30f;
 
     // 달리기·대기 모션은 몬스터마다 애니메이터가 다르므로 몬스터 데이터(EnemyDataSO)에서 읽습니다.
     private string ApproachRunState => m_unitEnemy.EnemyData != null ? m_unitEnemy.EnemyData.approachRunState : null;
     private string IdleState => m_unitEnemy.EnemyData != null ? m_unitEnemy.EnemyData.idleState : null;
+    private bool UseTeleportApproach => m_unitEnemy.EnemyData != null && m_unitEnemy.EnemyData.useTeleportApproach;
+    private Color TeleportColor => m_unitEnemy.EnemyData != null
+        ? m_unitEnemy.EnemyData.teleportColor
+        : new Color(0.55f, 0.08f, 0.16f, 0.85f);
 
     private void Awake()
     {
@@ -123,6 +151,7 @@ public class EnemyBattleController : MonoBehaviour
 
     private void OnDisable()
     {
+        RestoreRenderers();
         if (!m_ownsCounterSlowMotion) return;
         ParrySlowMotion.Stop();
         m_ownsCounterSlowMotion = false;
@@ -173,18 +202,28 @@ public class EnemyBattleController : MonoBehaviour
         EnemyDataSO data = m_unitEnemy.EnemyData;
         if (data == null || data.attackPatterns == null) return null;
 
+        m_usablePatterns.Clear();
         float hpRatio = m_unitEnemy.maxHP > 0 ? (float)m_unitEnemy.currentHP / m_unitEnemy.maxHP : 1f;
-        List<EnemyAttackPattern> usable = data.attackPatterns.Where(p => p != null && p.IsUsable(hpRatio)).ToList();
-        if (usable.Count == 0) return null;
-        if (usable.Count > 1) usable.Remove(m_lastPattern); // 같은 패턴이 연속으로 나오지 않게
-
-        float roll = Random.value * usable.Sum(p => p.weight);
-        foreach (EnemyAttackPattern p in usable)
+        for (int i = 0; i < data.attackPatterns.Count; i++)
         {
+            EnemyAttackPattern p = data.attackPatterns[i];
+            if (p != null && p.IsUsable(hpRatio)) m_usablePatterns.Add(p);
+        }
+        if (m_usablePatterns.Count == 0) return null;
+        if (m_usablePatterns.Count > 1) m_usablePatterns.Remove(m_lastPattern); // 같은 패턴이 연속으로 나오지 않게
+
+        float totalWeight = 0f;
+        for (int i = 0; i < m_usablePatterns.Count; i++)
+            totalWeight += m_usablePatterns[i].weight;
+
+        float roll = Random.value * totalWeight;
+        for (int i = 0; i < m_usablePatterns.Count; i++)
+        {
+            EnemyAttackPattern p = m_usablePatterns[i];
             roll -= p.weight;
             if (roll <= 0f) return m_lastPattern = p;
         }
-        return m_lastPattern = usable[usable.Count - 1];
+        return m_lastPattern = m_usablePatterns[m_usablePatterns.Count - 1];
     }
 
     private IEnumerator PatternRoutine(UnitController target, EnemyAttackPattern pattern)
@@ -219,7 +258,7 @@ public class EnemyBattleController : MonoBehaviour
         }
         yield return new WaitForSeconds(readyDelay);
 
-        // 3. 대상 앞까지 달려들기 (카메라 전환 없이 고정된 구도 안으로 적이 달려 들어옴)
+        // 3. 대상 앞까지 이동 (순간이동 몬스터는 애니메이션 없이 잔상·혈기 이펙트와 함께 즉시 이동)
         Vector3 home = m_unitEnemy.originalPosition;
         Quaternion homeRotation = transform.rotation;
         if (pattern.approachTarget)
@@ -229,12 +268,13 @@ public class EnemyBattleController : MonoBehaviour
             look.y = 0f;
             Quaternion face = look.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(look) : transform.rotation;
 
-            PlayEnemyState(ApproachRunState, 0.15f);
-            transform.DORotateQuaternion(face, approachDuration * 0.5f);
-            yield return transform.DOMove(destination, approachDuration).SetEase(Ease.InOutSine).WaitForCompletion();
-            PlayEnemyState(IdleState, 0.2f);
+            yield return StartCoroutine(MoveToSpotRoutine(destination, face));
+            yield return new WaitForSeconds(UseTeleportApproach ? teleportAttackDelay : windupDelay);
         }
-        yield return new WaitForSeconds(windupDelay);
+        else
+        {
+            yield return new WaitForSeconds(windupDelay);
+        }
 
         if (defender != null) defender.EnableDefenseMode(transform, partyWide);
 
@@ -251,7 +291,9 @@ public class EnemyBattleController : MonoBehaviour
         Playable timelineRoot = director.playableGraph.GetRootPlayable(0);
         timelineRoot.SetSpeed(playbackSpeed);
 
-        int nextTelegraph = 0, nextHit = 0, parried = 0;
+        int nextTelegraph = 0, nextHit = 0, parried = 0, roarHitIndex = 0, nextRoarGather = 0;
+        var roarGathers = BuildRoarGatherSchedule(hits, playbackSpeed);
+
         double duration = pattern.timeline.duration;
         bool counterNow = false;
         while (true)
@@ -259,6 +301,11 @@ public class EnemyBattleController : MonoBehaviour
             bool playing = director.state == PlayState.Playing && timelineRoot.IsValid();
             // 마지막 프레임에서 Director가 멈췄다면 끝 프레임의 타격까지 처리합니다.
             double timelineTime = playing ? timelineRoot.GetTime() : duration;
+            while (playing && nextRoarGather < roarGathers.Count && timelineTime >= roarGathers[nextRoarGather].triggerTime)
+            {
+                var g = roarGathers[nextRoarGather++];
+                RoarShockwave.PlayGather(transform, roarMouthOffset, roarWaveColor, g.duration, g.crouched, g.intensity);
+            }
             double timelineLead = TelegraphLeadRealtime(defender) * playbackSpeed * Time.timeScale;
             while (playing && nextTelegraph < hits.Count && timelineTime >= hits[nextTelegraph].time - timelineLead)
             {
@@ -268,7 +315,8 @@ public class EnemyBattleController : MonoBehaviour
             while (nextHit < hits.Count && timelineTime >= hits[nextHit].time)
             {
                 bool opensCounter = IsPerfectParry(nextHit + 1, parried + 1, hits.Count);
-                if (ResolveHit(target, defender, pattern, hits[nextHit], opensCounter) == QTEResult.Parried) parried++;
+                float roarScale = hits[nextHit].effect == EnemyHitMarker.HitEffect.RoarWave ? NextRoarScale(ref roarHitIndex, hits[nextHit]) : 1f;
+                if (ResolveHit(target, defender, pattern, hits[nextHit], opensCounter, roarScale) == QTEResult.Parried) parried++;
                 nextHit++;
             }
             if (partyWide && target.currentHP <= 0) SwitchToNextAlly(ref target, ref defender);
@@ -297,15 +345,59 @@ public class EnemyBattleController : MonoBehaviour
 
         // 6. 제자리로 복귀 (방향도 원래대로)
         if (pattern.approachTarget && m_unitEnemy.currentHP > 0)
+            yield return StartCoroutine(MoveToSpotRoutine(home, homeRotation));
+
+        if (BattleManager.Instance?.IsVictoryTriggered != true)
+            yield return new WaitForSeconds(0.15f);
+        if (ui != null) ui.HideActionNotification();
+    }
+
+    private IEnumerator MoveToSpotRoutine(Vector3 destination, Quaternion targetRotation)
+    {
+        if (UseTeleportApproach)
         {
-            PlayEnemyState(ApproachRunState, 0.15f);
-            transform.DORotateQuaternion(homeRotation, approachDuration);
-            yield return transform.DOMove(home, approachDuration).SetEase(Ease.InOutSine).WaitForCompletion();
-            PlayEnemyState(IdleState, 0.2f);
+            Color fxColor = TeleportColor;
+            BattleTeleportFx.SpawnAfterimage(transform, fxColor, 0.28f);
+            BattleTeleportFx.PlayBurst(transform.position + Vector3.up * 1.0f, fxColor, 1.0f);
+
+            HideRenderers();
+            yield return new WaitForSeconds(0.08f);
+
+            transform.SetPositionAndRotation(destination, targetRotation);
+            BattleTeleportFx.PlayBurst(destination + Vector3.up * 1.0f, fxColor, 1.15f);
+            RestoreRenderers();
+
+            yield return new WaitForSeconds(0.10f);
+            yield break;
         }
 
-        yield return new WaitForSeconds(0.15f);
-        if (ui != null) ui.HideActionNotification();
+        PlayEnemyState(ApproachRunState, 0.15f);
+        transform.DORotateQuaternion(targetRotation, approachDuration * 0.5f);
+        yield return transform.DOMove(destination, approachDuration).SetEase(Ease.InOutSine).WaitForCompletion();
+        PlayEnemyState(IdleState, 0.2f);
+    }
+
+    private void HideRenderers()
+    {
+        m_hiddenRenderers.Clear();
+        foreach (Renderer r in GetComponentsInChildren<Renderer>(true))
+        {
+            if (r == null || !r.enabled) continue;
+            if (r is SkinnedMeshRenderer || r is MeshRenderer)
+            {
+                r.enabled = false;
+                m_hiddenRenderers.Add(r);
+            }
+        }
+    }
+
+    private void RestoreRenderers()
+    {
+        for (int i = 0; i < m_hiddenRenderers.Count; i++)
+        {
+            if (m_hiddenRenderers[i] != null) m_hiddenRenderers[i].enabled = true;
+        }
+        m_hiddenRenderers.Clear();
     }
 
     /// <summary>몬스터 애니메이터의 상태로 바로 전환합니다. 해당 상태가 없는 몬스터면 아무것도 하지 않습니다.</summary>
@@ -331,7 +423,7 @@ public class EnemyBattleController : MonoBehaviour
         away.y = 0f;
         Vector3 destination = targetPos + away.normalized * distance;
 
-        Camera cam = Camera.main;
+        Camera cam = MainCamera;
         if (cam != null && approachSideOffset > 0f)
         {
             Vector3 right = cam.transform.right;
@@ -356,16 +448,65 @@ public class EnemyBattleController : MonoBehaviour
         return Mathf.Min(telegraphLead, defender.parryWindow - 0.02f);
     }
 
-    /// <summary>타격 마커에 지정된 연출 (공간 출렁임, 포효 음파). 방어 결과와 상관없이 그 순간에 나옵니다.</summary>
-    private void PlayHitEffect(EnemyHitMarker.HitEffect effect)
+    private readonly struct RoarGatherCue
+    {
+        public readonly double triggerTime;
+        public readonly float duration;
+        public readonly bool crouched;
+        public readonly float intensity;
+
+        public RoarGatherCue(double triggerTime, float duration, bool crouched, float intensity)
+        {
+            this.triggerTime = triggerTime;
+            this.duration = duration;
+            this.crouched = crouched;
+            this.intensity = intensity;
+        }
+    }
+
+    /// <summary>1타는 시작 시점부터, 2타 이후 포효는 직전 폭발이 퍼진 뒤 다음 타격 직전 공기를 다시 끌어모읍니다.</summary>
+    private static List<RoarGatherCue> BuildRoarGatherSchedule(List<EnemyHitMarker> hits, float playbackSpeed)
+    {
+        var cues = new List<RoarGatherCue>();
+        double prevRoarTime = 0d;
+        for (int i = 0; i < hits.Count; i++)
+        {
+            if (hits[i].effect != EnemyHitMarker.HitEffect.RoarWave) continue;
+            if (cues.Count == 0)
+            {
+                float dur = Mathf.Max(0.25f, (float)(hits[i].time / playbackSpeed));
+                cues.Add(new RoarGatherCue(0d, dur, crouched: false, intensity: 1.0f));
+            }
+            else
+            {
+                double gapReal = (hits[i].time - prevRoarTime) / playbackSpeed;
+                float gatherReal = Mathf.Clamp((float)gapReal * 0.56f, 0.32f, 0.70f);
+                double startTime = hits[i].time - gatherReal * playbackSpeed;
+                float intensity = Mathf.Clamp(hits[i].damageMultiplier, 0.9f, 1.25f);
+                cues.Add(new RoarGatherCue(startTime, gatherReal, crouched: true, intensity: intensity));
+            }
+            prevRoarTime = hits[i].time;
+        }
+        return cues;
+    }
+
+    /// <summary>타격 마커에 지정된 연출 (공간 출렁임, 포효 음파 폭발). 방어 결과와 상관없이 그 순간에 나옵니다.</summary>
+    private static float NextRoarScale(ref int roarHitIndex, EnemyHitMarker hit)
+    {
+        float scale = roarHitIndex == 0 ? 1.15f : Mathf.Max(0.95f, hit.damageMultiplier);
+        roarHitIndex++;
+        return scale;
+    }
+
+    private void PlayHitEffect(EnemyHitMarker.HitEffect effect, float roarScale = 1f)
     {
         if (effect == EnemyHitMarker.HitEffect.None) return;
 
         Vector3 mouth = transform.position + Vector3.up * roarMouthOffset.x + transform.forward * roarMouthOffset.y;
         // 화면 전체는 아주 살짝만 출렁이고, 실제 뒤틀림은 충격파 고리(DistortionWave)가 그 자리에서 만듭니다.
-        SpaceWarpEffect.Ripple(Camera.main, mouth, rippleStrength * 0.35f, rippleDuration);
+        SpaceWarpEffect.Ripple(MainCamera, mouth, rippleStrength * 0.35f * Mathf.Min(1.25f, roarScale), rippleDuration);
         if (effect == EnemyHitMarker.HitEffect.RoarWave)
-            RoarShockwave.Play(mouth, transform.position, roarWaveColor);
+            RoarShockwave.Play(mouth, transform.position, roarWaveColor, burstScale: roarScale);
         else
             DistortionWave.Play(mouth, DistortionWave.Facing.Camera, maxRadius: 3f, duration: rippleDuration * 0.7f, strength: 0.07f, ringWidth: 0.12f);
     }
@@ -384,16 +525,16 @@ public class EnemyBattleController : MonoBehaviour
     /// 반격 타격 연출. TimeWarp는 화면 비틀기·충격파까지 직접 하므로 그것만 쓰고,
     /// 다른 스타일은 원래의 공간 뒤틀림(렌즈 + 굴절 고리)에 이펙트를 더합니다. (scale 1보다 크면 협공)
     /// </summary>
-    private void PlayCounterFx(Vector3 hitPoint, float scale, Vector3 groundPos)
+    private void PlayCounterFx(Vector3 hitPoint, float scale, Vector3 groundPos, float hitStopHold = 0.22f)
     {
         if (hitFxStyle == HitFxStyle.TimeWarp)
         {
-            TimeWarpFx.Counter(hitPoint, scale);
+            TimeWarpFx.Counter(hitPoint, scale, hitStopHold);
             return;
         }
 
         bool party = scale > 1f;
-        SpaceWarpEffect.Play(Camera.main, hitPoint, party ? 0.75f : 0.6f, party ? 0.6f : 0.5f);
+        SpaceWarpEffect.Play(MainCamera, hitPoint, party ? 0.75f : 0.6f, party ? 0.6f : 0.5f);
         DistortionWave.Play(hitPoint, DistortionWave.Facing.Camera, maxRadius: party ? 4.5f : 3.5f, duration: party ? 0.5f : 0.45f, strength: party ? 0.11f : 0.09f, ringWidth: party ? 0.16f : 0.14f);
         DistortionWave.Play(hitPoint, DistortionWave.Facing.Camera, maxRadius: party ? 6.5f : 5f, duration: party ? 0.7f : 0.6f, strength: party ? 0.06f : 0.05f, ringWidth: 0.08f, delay: party ? 0.1f : 0.08f);
         if (party)
@@ -470,18 +611,36 @@ public class EnemyBattleController : MonoBehaviour
     }
 
     private QTEResult ResolveHit(UnitController target, PlayerBattleController defender, EnemyAttackPattern pattern,
-        EnemyHitMarker hit, bool opensCounter)
+        EnemyHitMarker hit, bool opensCounter, float roarScale = 1f)
     {
         QTEResult result = defender != null ? defender.ResolveIncomingHit(hit.parryable, hit.dodgeable) : QTEResult.None;
         float multiplier = pattern.damageMultiplier * hit.damageMultiplier;
-        PlayHitEffect(hit.effect);
+        PlayHitEffect(hit.effect, roarScale);
 
         // 맞는 쪽: 보통은 대상 한 명, "아군 전체" 타는 살아 있는 아군 모두. 방어 결과(입력 한 번)는 모두에게 같이 적용됩니다.
-        List<UnitController> victims = hit.hitsAllAllies ? AliveAllies() : new List<UnitController> { target };
+        m_victimsScratch.Clear();
+        if (hit.hitsAllAllies)
+        {
+            BattleManager bm = BattleManager.Instance;
+            if (bm != null)
+            {
+                for (int i = 0; i < bm.PlayerUnits.Count; i++)
+                {
+                    UnitController p = bm.PlayerUnits[i];
+                    if (p != null && p.currentHP > 0) m_victimsScratch.Add(p);
+                }
+            }
+        }
+        else if (target != null)
+        {
+            m_victimsScratch.Add(target);
+        }
+        List<UnitController> victims = m_victimsScratch;
 
         switch (result)
         {
             case QTEResult.Parried:
+                BattleManager.Instance?.RecordParrySuccess();
                 // 패링 순간에는 막기만 합니다. 적에게 주는 데미지는 반격 연출(CounterRoutine)의 타격 순간에 들어갑니다.
                 if (defender != null)
                     foreach (UnitController v in victims) v.GainAP(v.ApGainOnParry);
@@ -489,12 +648,17 @@ public class EnemyBattleController : MonoBehaviour
                 {
                     v.GetComponent<BattleDefenseMotion>()?.OnParrySuccess(transform);
                     PlayParryFx(ParryClashPoint(v.transform), opensCounter);
+                    BattleUIManager.Instance?.ShowWorldPopup(v, "PARRY!", BattlePopupKind.Parry);
                 }
                 ShowBriefNotice(hit.hitsAllAllies ? "전원 패링!" : "패링!");
                 break;
             case QTEResult.Dodged:
+                BattleManager.Instance?.RecordDodgeSuccess();
                 foreach (UnitController v in victims)
+                {
                     v.GetComponent<BattleDefenseMotion>()?.OnDodgeSuccess(transform);
+                    BattleUIManager.Instance?.ShowWorldPopup(v, "DODGE!", BattlePopupKind.Dodge);
+                }
                 ShowBriefNotice(hit.hitsAllAllies ? "전원 회피!" : "회피!");
                 break;
             default:
@@ -524,16 +688,34 @@ public class EnemyBattleController : MonoBehaviour
 
     private IEnumerator SlowBeforeCounter(PlayableDirector director)
     {
-        // 마지막 패링의 자세를 유지하다가 원래 속도로 돌아오면 반격 모션을 시작합니다.
+        // 마지막 패링 순간 극저속 정지 후 1.45배속으로 탄력 있게 튕겨 나오며 반격으로 진입합니다.
         if (director.state == PlayState.Playing) director.Pause();
-        BeginCounterSlowMotion(counterLeadSlowScale, counterLeadSlowHold, counterLeadSlowRecovery);
-        yield return WaitForCounterSlowMotion();
+        BattleCameraManager.Instance?.PulseFov(-3.2f, 0.32f);
+        BeginCounterSnapSurge(counterLeadSlowScale, counterLeadSlowHold, counterLeadSlowRecovery);
+        // hold가 끝나고 가속이 시작되는 시점에 바로 돌진할 수 있도록 hold 동안만 정지 대기
+        yield return new WaitForSecondsRealtime(Mathf.Max(0f, counterLeadSlowHold));
     }
 
-    private void BeginCounterSlowMotion(float scale, float hold, float recovery)
+    private void BeginCounterSnapSurge(float scale, float hold, float surgeDuration)
     {
         m_ownsCounterSlowMotion = true;
-        ParrySlowMotion.Play(scale, hold, recovery);
+        ParrySlowMotion.PlaySnapSurge(scale, hold, surgeDuration, counterSurgeOvershoot, counterSurgeSettle);
+    }
+
+    private IEnumerator WaitForCounterWindup(float hitWait)
+    {
+        float lead = Mathf.Clamp(counterPreImpactLead, 0f, hitWait * 0.45f);
+        if (hitWait > lead)
+            yield return new WaitForSeconds(hitWait - lead);
+
+        if (lead > 0.01f)
+        {
+            // 타격 직전 찰나: 잠깐 느리게 모아준 뒤 본 타격에서 완전 정지→폭발 해방
+            m_ownsCounterSlowMotion = true;
+            ParrySlowMotion.Play(counterPreImpactSlowScale, lead, 0f);
+            BattleCameraManager.Instance?.PulseFov(-2.4f, 0.16f);
+            yield return new WaitForSeconds(lead);
+        }
     }
 
     private IEnumerator WaitForCounterSlowMotion()
@@ -575,26 +757,40 @@ public class EnemyBattleController : MonoBehaviour
         if (anim != null)
         {
             anim.speed = counterAnimSpeed;
-            anim.SetTrigger("DoAttack");
+            anim.SetTrigger(DoAttackHash);
         }
-        yield return new WaitForSeconds(counterHitDelay / counterAnimSpeed);
+        if (player.PlayerData?.twinEnergyBolts != true)
+        {
+            BattleSwordFx.AttachBladeTrail(p, counterHitDelay / counterAnimSpeed + 0.12f, empowered: false,
+                BattleSwordFx.BladeAmberColor, BattleSwordFx.SteelCoreColor);
+        }
+        yield return StartCoroutine(WaitForCounterWindup(counterHitDelay / counterAnimSpeed));
 
-        // 3. 타격: 공간 뒤틀림 + 히트스톱 + 몬스터가 뒤로 밀려남
+        // 3. 타격: 33원정대식 극저속 정지 → 1.48배속 폭발 해방 + 공간 뒤틀림 + 줌 펀치
         if (m_unitEnemy.currentHP > 0)
         {
-            BeginCounterSlowMotion(counterImpactSlowScale, counterHitStop, counterImpactSlowRecovery);
-            m_unitEnemy.TakeDamage(BattleDamage.Outgoing(player, damageMultiplier, DamageSource.Counter));
+            BeginCounterSnapSurge(counterImpactSlowScale, counterHitStop, counterImpactSlowRecovery);
+            int counterDmg = BattleDamage.Outgoing(player, damageMultiplier, DamageSource.Counter, out bool counterCrit);
+            m_unitEnemy.TakeDamage(counterDmg, ignoreDefense: false, isCritical: counterCrit);
             Vector3 hitPoint = transform.position + Vector3.up * 1.2f;
-            PlayCounterFx(hitPoint, 1f, transform.position);
+            PlayCounterFx(hitPoint, 1f, transform.position, counterHitStop);
+            if (player.PlayerData?.twinEnergyBolts != true)
+                BattleSwordFx.CounterSlashAccent(p.position, transform.position);
             if (cam != null)
             {
-                cam.Shake(0.22f, 0.35f);
-                cam.PulseFov(-2.2f, 0.24f);
+                cam.Shake(0.24f, 0.36f);
+                cam.PulseFov(-4.8f, 0.34f);
             }
             Vector3 push = transform.position - p.position;
             push.y = 0f;
-            transform.DOPunchPosition(push.normalized * 0.35f, 0.35f, 6, 0.4f);
+            transform.DOPunchPosition(push.normalized * 0.42f, 0.36f, 7, 0.45f);
 
+            if (BattleManager.Instance?.IsVictoryTriggered == true)
+            {
+                ParrySlowMotion.Stop();
+                if (anim != null) anim.speed = prevSpeed;
+                yield break;
+            }
             yield return WaitForCounterSlowMotion();
         }
 
@@ -664,28 +860,56 @@ public class EnemyBattleController : MonoBehaviour
             if (animators[i] != null)
             {
                 animators[i].speed = counterAnimSpeed;
-                animators[i].SetTrigger("DoAttack");
+                animators[i].SetTrigger(DoAttackHash);
+            }
+            if (party[i].PlayerData?.twinEnergyBolts != true)
+            {
+                BattleSwordFx.AttachBladeTrail(party[i].transform, counterHitDelay / counterAnimSpeed + 0.12f, empowered: false,
+                    BattleSwordFx.BladeAmberColor, BattleSwordFx.SteelCoreColor);
             }
             if (i < party.Count - 1) yield return new WaitForSeconds(partyCounterStagger);
         }
-        yield return new WaitForSeconds(counterHitDelay / counterAnimSpeed);
+        yield return StartCoroutine(WaitForCounterWindup(counterHitDelay / counterAnimSpeed));
 
-        // 3. 마지막 칼이 닿는 순간: 합산 데미지 한 번 + 큰 연출
+        // 3. 마지막 칼이 닿는 순간: 극저속 정지 후 폭발 가속 해방 + 합산 데미지 + 큰 연출
         if (m_unitEnemy.currentHP > 0)
         {
-            BeginCounterSlowMotion(counterImpactSlowScale, partyCounterHitStop, counterImpactSlowRecovery);
-            m_unitEnemy.TakeDamage(total);
-            ShowBriefNotice($"협공! {total}");
+            BeginCounterSnapSurge(counterImpactSlowScale, partyCounterHitStop, counterImpactSlowRecovery);
+            bool anyCrit = false;
+            int rolledTotal = 0;
+            foreach (UnitController member in party)
+            {
+                rolledTotal += BattleDamage.Outgoing(member, counterDamageMultiplier, DamageSource.Counter, out bool crit);
+                anyCrit |= crit;
+            }
+            m_unitEnemy.TakeDamage(rolledTotal, ignoreDefense: false, isCritical: anyCrit);
+            ShowBriefNotice($"협공! {rolledTotal}");
 
             Vector3 hitPoint = enemyPos + Vector3.up * 1.2f;
-            PlayCounterFx(hitPoint, 1.4f, enemyPos);
+            PlayCounterFx(hitPoint, 1.4f, enemyPos, partyCounterHitStop);
+            for (int i = 0; i < party.Count; i++)
+            {
+                if (party[i].PlayerData?.twinEnergyBolts != true)
+                {
+                    BattleSwordFx.CounterSlashAccent(party[i].transform.position, enemyPos);
+                    break;
+                }
+            }
             if (cam != null)
             {
-                cam.Shake(0.28f, 0.42f);
-                cam.PulseFov(-2.8f, 0.28f);
+                cam.Shake(0.32f, 0.45f);
+                cam.PulseFov(-6.2f, 0.38f);
             }
-            transform.DOPunchPosition(-dir * 0.5f, 0.4f, 6, 0.4f);
+            transform.DOPunchPosition(-dir * 0.56f, 0.42f, 7, 0.45f);
 
+            if (BattleManager.Instance?.IsVictoryTriggered == true)
+            {
+                ParrySlowMotion.Stop();
+                for (int i = 0; i < party.Count; i++)
+                    if (animators[i] != null) animators[i].speed = prevSpeeds[i];
+                Destroy(anchor.gameObject);
+                yield break;
+            }
             yield return WaitForCounterSlowMotion();
         }
 
@@ -722,10 +946,10 @@ public class EnemyBattleController : MonoBehaviour
     /// 패턴 타임라인의 트랙을 종류별로 연결합니다. (애니메이션 → 이 몬스터)
     /// 시네머신 트랙은 규칙 카메라를 끈 경우(BattleCameraManager.useTimelineCameras)에만 메인 카메라에 연결합니다.
     /// </summary>
-    private static void BindTracks(PlayableDirector director, TimelineAsset timeline, Animator enemyAnim)
+    private void BindTracks(PlayableDirector director, TimelineAsset timeline, Animator enemyAnim)
     {
         bool useTimelineCameras = BattleCameraManager.Instance == null || BattleCameraManager.Instance.UseTimelineCameras;
-        CinemachineBrain brain = Camera.main != null ? Camera.main.GetComponent<CinemachineBrain>() : null;
+        CinemachineBrain brain = MainCamera != null ? MainCamera.GetComponent<CinemachineBrain>() : null;
         foreach (TrackAsset track in timeline.GetOutputTracks())
         {
             if (track is AnimationTrack) director.SetGenericBinding(track, enemyAnim);
@@ -792,7 +1016,8 @@ public class EnemyBattleController : MonoBehaviour
             yield return StartCoroutine(CounterRoutine(target, 1f));
         }
 
-        yield return new WaitForSeconds(0.2f);
+        if (BattleManager.Instance?.IsVictoryTriggered != true)
+            yield return new WaitForSeconds(0.2f);
     }
 
     /// <summary>
@@ -812,16 +1037,20 @@ public class EnemyBattleController : MonoBehaviour
 
         if (defenseResult == QTEResult.Parried)
         {
+            BattleManager.Instance?.RecordParrySuccess();
             m_basicAttackParried = counterOnPerfectParry;
             target.GainAP(target.ApGainOnParry);
             target.GetComponent<BattleDefenseMotion>()?.OnParrySuccess(transform);
             PlayParryFx(ParryClashPoint(target.transform), m_basicAttackParried);
+            BattleUIManager.Instance?.ShowWorldPopup(target, "PARRY!", BattlePopupKind.Parry);
             BattleCameraManager.Instance?.PulseFov(-2.2f, 0.22f);
             if (BattleUIManager.Instance != null) BattleUIManager.Instance.ShowActionNotification("패링 성공!");
         }
         else if (defenseResult == QTEResult.Dodged)
         {
+            BattleManager.Instance?.RecordDodgeSuccess();
             target.GetComponent<BattleDefenseMotion>()?.OnDodgeSuccess(transform);
+            BattleUIManager.Instance?.ShowWorldPopup(target, "DODGE!", BattlePopupKind.Dodge);
             BattleCameraManager.Instance?.PulseFov(2.4f, 0.22f);
             if (BattleUIManager.Instance != null) BattleUIManager.Instance.ShowActionNotification("회피 성공!");
         }
@@ -836,9 +1065,10 @@ public class EnemyBattleController : MonoBehaviour
 
     private static string FormatCastAnnouncement(string enemyName, string patternName)
     {
-        string subjectParticle = HasBatchim(enemyName) ? "이" : "가";
+        string displayEnemy = (enemyName ?? string.Empty).ToUpperInvariant();
+        string subjectParticle = HasBatchim(displayEnemy) ? "이" : "가";
         string objectParticle = HasBatchim(patternName) ? "을" : "를";
-        return $"{enemyName}{subjectParticle} {patternName}{objectParticle} 시전합니다.";
+        return $"{displayEnemy}{subjectParticle} {patternName}{objectParticle} 시전합니다.";
     }
 
     private static bool HasBatchim(string text)

@@ -17,6 +17,7 @@ internal static class BattleFreeAimFx
     private static Material s_additiveMat;
     private static Material s_softAdditiveMat;
     private static Material s_icicleMat;
+    private static Material s_iceCoreMat;
     private static Mesh s_icicleMesh;
 
     // ==========================================
@@ -202,27 +203,52 @@ internal static class BattleFreeAimFx
     {
         EnsureAdditiveMaterials();
 
-        // 1. 총구 섬광 + 짧은 순간 포인트 라이트
-        HitSparkFx.MagicRelease(muzzle, GunFlashColor, 0.65f);
-        SpawnFlashLight(muzzle, GunFlashColor, 4.2f, 3.6f, 0.07f);
+        Vector3 delta = hitPoint - muzzle;
+        float dist = delta.magnitude;
+        Vector3 dir = dist > 0.001f ? delta / dist : Vector3.forward;
 
-        // 2. 고속 총알 트레이서 선
+        // 1. 총구 섬광 + 십자 플레어 + 충격파 링 + 총구 화약 스파크
+        HitSparkFx.MagicRelease(muzzle, GunFlashColor, 0.85f);
+        SpawnFlashLight(muzzle, GunFlashColor, 5.4f, 4.4f, 0.08f);
         if (s_additiveMat != null)
         {
-            SpawnTracer(muzzle, hitPoint, GunTracerColor, 0.036f, 0.09f);
-            SpawnTracer(muzzle, hitPoint, Color.white, 0.012f, 0.06f);
+            SpawnPulseRing("GunMuzzleRing", muzzle + dir * 0.05f, dir, GunTracerColor, 0.03f, 0.36f, 0.028f, 0.14f);
+            SpawnCrossMuzzleFlare(muzzle + dir * 0.04f, dir, GunTracerColor, 0.38f, 0.12f);
+        }
+        SpawnImpactParticles("GunMuzzleSparks", muzzle, dir, 10,
+            Color.white, GunTracerColor, GunFlashColor,
+            speedMin: 2.8f, speedMax: 7.2f, sizeMin: 0.04f, sizeMax: 0.10f, lifeMin: 0.08f, lifeMax: 0.18f, gravity: 0.45f);
+
+        // 2. 고속 총알 광휘 + 순백 코어 + 나선 탄도 와류
+        if (s_softAdditiveMat != null)
+            SpawnTracer(muzzle, hitPoint, GunFlashColor, 0.068f, 0.13f, soft: true);
+        if (s_additiveMat != null)
+        {
+            SpawnTracer(muzzle, hitPoint, Color.white, 0.018f, 0.09f);
+            SpawnHelixTracer(muzzle, hitPoint, GunTracerColor, 0.014f, 0.12f, maxRadius: 0.045f);
         }
 
-        // 3. 탄착점 스파크
+        // 3. 탄착 충격 + 도탄 불꽃 스파크 (+ 적 명중 시 공간 왜곡)
         Vector3 impactPos = hitPoint + hitNormal * 0.04f;
+        Vector3 baseDir = hitNormal.sqrMagnitude > 0.001f ? hitNormal.normalized : -dir;
         if (hitEnemy)
         {
-            HitSparkFx.MagicImpact(impactPos, GunTracerColor, 0.78f, spell: false);
-            SpawnFlashLight(impactPos, GunFlashColor, 3.5f, 3.0f, 0.09f);
+            HitSparkFx.MagicImpact(impactPos, GunTracerColor, 1.05f, spell: true);
+            SpawnFlashLight(impactPos, GunFlashColor, 4.4f, 3.6f, 0.11f);
+            DistortionWave.Play(impactPos, DistortionWave.Facing.Camera,
+                maxRadius: 1.25f, duration: 0.20f, strength: 0.036f, ringWidth: 0.08f, tint: GunFlashColor);
+            if (s_additiveMat != null)
+                SpawnPulseRing("GunImpactRing", impactPos, baseDir, GunTracerColor, 0.07f, 0.85f, 0.032f, 0.18f);
+            SpawnImpactParticles("GunHitSparks", impactPos, baseDir, 22,
+                Color.white, GunTracerColor, GunFlashColor,
+                speedMin: 2.6f, speedMax: 7.8f, sizeMin: 0.05f, sizeMax: 0.14f, lifeMin: 0.12f, lifeMax: 0.28f, gravity: 0.9f);
         }
         else
         {
-            HitSparkFx.MagicImpact(impactPos, new Color(0.95f, 0.85f, 0.65f), 0.4f, spell: false);
+            HitSparkFx.MagicImpact(impactPos, new Color(0.95f, 0.85f, 0.65f), 0.52f, spell: false);
+            SpawnImpactParticles("GunRicochetSparks", impactPos, baseDir, 10,
+                Color.white, GunTracerColor, GunFlashColor,
+                speedMin: 1.8f, speedMax: 4.5f, sizeMin: 0.04f, sizeMax: 0.09f, lifeMin: 0.10f, lifeMax: 0.22f, gravity: 1.1f);
         }
     }
 
@@ -234,22 +260,57 @@ internal static class BattleFreeAimFx
         EnsureAdditiveMaterials();
         EnsureIcicleMaterial();
 
-        // 1. 손끝 서리 방출 (포인트 라이트 없이 깔끔한 파티클만)
-        HitSparkFx.MagicRelease(origin, IceColor, 0.45f);
+        // 1. 손끝 서리 방출 + 포구 프로스트 링 (팔을 물들이는 광원 제거)
+        HitSparkFx.MagicRelease(origin, IceColor, 0.58f);
 
         Vector3 delta = hitPoint - origin;
         float dist = delta.magnitude;
-        Quaternion rot = dist > 0.001f ? Quaternion.LookRotation(delta / dist, Vector3.up) : Quaternion.identity;
+        Vector3 dir = dist > 0.001f ? delta / dist : Vector3.forward;
+        Quaternion rot = Quaternion.LookRotation(dir, Vector3.up);
 
-        // 2. 고속 서리 궤적 + 날아가는 고드름 결정
-        if (s_softAdditiveMat != null)
-            SpawnTracer(origin, hitPoint, IceColor, 0.055f, 0.16f, soft: true);
         if (s_additiveMat != null)
-            SpawnTracer(origin, hitPoint, IceCoreColor, 0.018f, 0.11f);
+            SpawnPulseRing("MuzzleFrostRing", origin, dir, IceCoreColor, 0.04f, 0.25f, 0.022f, 0.16f);
 
-        var dart = CreateIcicleObject("IcicleDart", null, new Vector3(0.075f, 0.075f, 0.46f));
+        // 2. 고속 서리 오라 + 중앙 플라즈마 코어 + 나선 서리 리본 트레이서
+        if (s_softAdditiveMat != null)
+            SpawnTracer(origin, hitPoint, IceColor, 0.088f, 0.21f, soft: true);
+        if (s_additiveMat != null)
+        {
+            SpawnTracer(origin, hitPoint, IceCoreColor, 0.022f, 0.14f);
+            SpawnHelixTracer(origin, hitPoint, IceCoreColor, 0.022f, 0.19f);
+        }
+
+        // 3. 비행하는 다면체 얼음 창 (발광 코어 + 증기 트레일)
+        var dart = CreateIcicleObject("IcicleDart", null, new Vector3(0.095f, 0.095f, 0.58f));
         dart.transform.SetPositionAndRotation(origin, rot);
-        float flyTime = Mathf.Clamp(dist / 95f, 0.035f, 0.075f);
+
+        if (s_iceCoreMat != null)
+        {
+            var innerCore = CreateIcicleObject("IcicleDartCore", dart.transform, Vector3.one * 0.64f, s_iceCoreMat);
+            innerCore.transform.localPosition = Vector3.zero;
+            innerCore.transform.localRotation = Quaternion.identity;
+        }
+
+        TrailRenderer dartTrail = null;
+        if (s_softAdditiveMat != null)
+        {
+            var trailGo = new GameObject("IcicleVaporTrail");
+            trailGo.transform.SetParent(dart.transform, false);
+            dartTrail = trailGo.AddComponent<TrailRenderer>();
+            dartTrail.sharedMaterial = s_softAdditiveMat;
+            dartTrail.shadowCastingMode = ShadowCastingMode.Off;
+            dartTrail.receiveShadows = false;
+            dartTrail.time = 0.16f;
+            dartTrail.minVertexDistance = 0.02f;
+            dartTrail.startWidth = 0.09f;
+            dartTrail.endWidth = 0.005f;
+            Color tcStart = IceColor; tcStart.a = 0.72f;
+            Color tcEnd = IceColor; tcEnd.a = 0f;
+            dartTrail.startColor = tcStart;
+            dartTrail.endColor = tcEnd;
+        }
+
+        float flyTime = Mathf.Clamp(dist / 78f, 0.045f, 0.09f);
         Vector3 impactPos = hitPoint + hitNormal * 0.05f;
 
         dart.transform.DOMove(hitPoint, flyTime)
@@ -257,6 +318,12 @@ internal static class BattleFreeAimFx
             .SetLink(dart)
             .OnComplete(() =>
             {
+                if (dartTrail != null)
+                {
+                    dartTrail.emitting = false;
+                    dartTrail.transform.SetParent(null, true);
+                    Object.Destroy(dartTrail.gameObject, dartTrail.time);
+                }
                 if (dart != null) Object.Destroy(dart);
                 SpawnIceShatter(impactPos, hitNormal, hitEnemy);
             });
@@ -264,30 +331,195 @@ internal static class BattleFreeAimFx
 
     private static void SpawnIceShatter(Vector3 point, Vector3 normal, bool hitEnemy)
     {
-        float scale = hitEnemy ? 0.88f : 0.48f;
+        float scale = hitEnemy ? 1.08f : 0.56f;
         HitSparkFx.MagicImpact(point, IceColor, scale, spell: hitEnemy);
-        if (hitEnemy) SpawnFlashLight(point, IceColor, 3.2f, 3.2f, 0.12f);
 
-        int shardCount = hitEnemy ? 7 : 4;
         Vector3 baseDir = normal.sqrMagnitude > 0.001f ? normal.normalized : Vector3.up;
+        if (hitEnemy)
+        {
+            SpawnFlashLight(point, IceColor, 3.8f, 3.8f, 0.15f);
+            DistortionWave.Play(point, DistortionWave.Facing.Camera,
+                maxRadius: 1.45f, duration: 0.24f, strength: 0.042f, ringWidth: 0.08f,
+                tint: new Color(0.55f, 0.90f, 1f, 0.25f));
+            if (s_additiveMat != null)
+                SpawnPulseRing("ImpactFrostRing", point, baseDir, IceCoreColor, 0.09f, 1.05f, 0.036f, 0.23f);
+        }
+
+        SpawnImpactParticles("IceShatterMist", point, baseDir, hitEnemy ? 22 : 10,
+            IceCoreColor, IceColor, new Color(0.25f, 0.65f, 0.95f),
+            speedMin: 1.4f, speedMax: hitEnemy ? 5.2f : 2.8f,
+            sizeMin: 0.08f, sizeMax: hitEnemy ? 0.24f : 0.14f,
+            lifeMin: 0.18f, lifeMax: hitEnemy ? 0.42f : 0.28f,
+            gravity: 0.25f);
+
+        int shardCount = hitEnemy ? 13 : 6;
         for (int i = 0; i < shardCount; i++)
         {
+            bool glowing = hitEnemy && i % 3 == 0 && s_iceCoreMat != null;
             var shard = CreateIcicleObject("IceShard", null,
-                new Vector3(Random.Range(0.02f, 0.038f), Random.Range(0.02f, 0.038f), Random.Range(0.08f, 0.18f)));
+                new Vector3(Random.Range(0.022f, 0.044f), Random.Range(0.022f, 0.044f), Random.Range(0.09f, 0.22f)),
+                glowing ? s_iceCoreMat : null);
             shard.transform.position = point;
-            Vector3 dir = (baseDir + Random.insideUnitSphere * 0.95f).normalized;
+            Vector3 dir = (baseDir + Random.insideUnitSphere * 1.05f).normalized;
             shard.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
 
-            float life = Random.Range(0.18f, 0.34f);
-            float travel = Random.Range(0.45f, hitEnemy ? 1.3f : 0.8f);
-            Vector3 endPos = point + dir * travel + Vector3.down * 0.25f;
+            float life = Random.Range(0.20f, 0.38f);
+            float travel = Random.Range(0.50f, hitEnemy ? 1.55f : 0.85f);
+            Vector3 endPos = point + dir * travel + Vector3.down * 0.28f;
 
             var seq = DOTween.Sequence().SetLink(shard);
             seq.Join(shard.transform.DOMove(endPos, life).SetEase(Ease.OutQuad));
             seq.Join(shard.transform.DOScale(Vector3.zero, life).SetEase(Ease.InQuad));
-            seq.Join(shard.transform.DORotate(Random.insideUnitSphere * 360f, life, RotateMode.LocalAxisAdd));
+            seq.Join(shard.transform.DORotate(Random.insideUnitSphere * 420f, life, RotateMode.LocalAxisAdd));
             Object.Destroy(shard, life + 0.05f);
         }
+    }
+
+    private static void SpawnPulseRing(string name, Vector3 center, Vector3 normal, Color color,
+        float startRadius, float endRadius, float width, float duration)
+    {
+        var go = new GameObject(name);
+        go.transform.position = center;
+        Vector3 n = normal.sqrMagnitude > 0.0001f ? normal.normalized : Vector3.forward;
+        go.transform.rotation = Quaternion.LookRotation(n, Vector3.up);
+
+        var line = go.AddComponent<LineRenderer>();
+        line.sharedMaterial = s_additiveMat;
+        line.shadowCastingMode = ShadowCastingMode.Off;
+        line.receiveShadows = false;
+        line.useWorldSpace = false;
+        line.loop = true;
+        line.startWidth = width;
+        line.endWidth = width;
+        const int segs = 28;
+        line.positionCount = segs;
+        for (int i = 0; i < segs; i++)
+        {
+            float a = i * Mathf.PI * 2f / segs;
+            line.SetPosition(i, new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f));
+        }
+
+        DOVirtual.Float(0f, 1f, duration, p =>
+        {
+            if (line == null) return;
+            go.transform.localScale = Vector3.one * Mathf.Lerp(startRadius, endRadius, p);
+            float w = width * (1f - p * 0.7f);
+            line.startWidth = w;
+            line.endWidth = w;
+            Color c = color;
+            c.a = (1f - p) * 0.88f;
+            line.startColor = line.endColor = c;
+        }).SetEase(Ease.OutQuad).SetLink(go);
+        Object.Destroy(go, duration + 0.03f);
+    }
+
+    private static void SpawnCrossMuzzleFlare(Vector3 center, Vector3 forward, Color color, float armLength, float duration)
+    {
+        Quaternion rot = Quaternion.LookRotation(forward, Vector3.up) * Quaternion.AngleAxis(Random.Range(-18f, 18f), Vector3.forward);
+        Vector3 right = rot * Vector3.right;
+        Vector3 up = rot * Vector3.up;
+        SpawnTracer(center - right * armLength, center + right * armLength, Color.white, 0.042f, duration);
+        SpawnTracer(center - up * (armLength * 0.85f), center + up * (armLength * 0.85f), color, 0.032f, duration);
+        SpawnTracer(center, center + forward * (armLength * 1.4f), Color.white, 0.048f, duration * 0.85f);
+    }
+
+    private static void SpawnHelixTracer(Vector3 start, Vector3 end, Color color, float width, float duration, float maxRadius = 0.085f)
+    {
+        Vector3 delta = end - start;
+        float dist = delta.magnitude;
+        if (dist < 0.25f) return;
+
+        Vector3 fwd = delta / dist;
+        Vector3 right = Vector3.Cross(Vector3.up, fwd);
+        if (right.sqrMagnitude < 0.0001f) right = Vector3.right;
+        right.Normalize();
+        Vector3 up = Vector3.Cross(fwd, right).normalized;
+
+        var go = new GameObject("ShotHelixTracer");
+        var line = go.AddComponent<LineRenderer>();
+        line.sharedMaterial = s_additiveMat;
+        line.shadowCastingMode = ShadowCastingMode.Off;
+        line.receiveShadows = false;
+        line.startWidth = width * 0.45f;
+        line.endWidth = width;
+
+        const int segs = 22;
+        float turns = Mathf.Clamp(dist * 0.45f, 1.5f, 4.5f);
+        line.positionCount = segs;
+        for (int i = 0; i < segs; i++)
+        {
+            float t = i / (float)(segs - 1);
+            float envelope = Mathf.Sin(t * Mathf.PI);
+            float radius = maxRadius * envelope;
+            float angle = t * Mathf.PI * 2f * turns;
+            Vector3 p = Vector3.Lerp(start, end, t) + (right * Mathf.Cos(angle) + up * Mathf.Sin(angle)) * radius;
+            line.SetPosition(i, p);
+        }
+
+        Color cStart = color;
+        Color cEnd = color;
+        DOVirtual.Float(1f, 0f, duration, a =>
+        {
+            if (line == null) return;
+            cStart.a = a * 0.45f;
+            cEnd.a = a * 0.9f;
+            line.startColor = cStart;
+            line.endColor = cEnd;
+        }).SetEase(Ease.OutQuad).SetLink(go);
+        Object.Destroy(go, duration + 0.02f);
+    }
+
+    private static void SpawnImpactParticles(string name, Vector3 center, Vector3 normal, int count,
+        Color coreColor, Color midColor, Color fadeColor,
+        float speedMin, float speedMax, float sizeMin, float sizeMax, float lifeMin, float lifeMax, float gravity)
+    {
+        if (s_softAdditiveMat == null) return;
+        var go = new GameObject(name);
+        go.SetActive(false);
+        go.transform.position = center;
+
+        var ps = go.AddComponent<ParticleSystem>();
+        var main = ps.main;
+        main.playOnAwake = false;
+        main.loop = false;
+        main.duration = lifeMax + 0.08f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(lifeMin, lifeMax);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(speedMin, speedMax);
+        main.startSize = new ParticleSystem.MinMaxCurve(sizeMin, sizeMax);
+        main.startColor = new ParticleSystem.MinMaxGradient(coreColor, midColor);
+        main.gravityModifier = gravity;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = count + 2;
+        main.stopAction = ParticleSystemStopAction.Destroy;
+
+        var em = ps.emission;
+        em.enabled = false;
+        var sh = ps.shape;
+        sh.enabled = true;
+        sh.shapeType = ParticleSystemShapeType.Hemisphere;
+        sh.radius = 0.12f;
+        Vector3 n = normal.sqrMagnitude > 0.0001f ? normal.normalized : Vector3.up;
+        go.transform.rotation = Quaternion.LookRotation(n, Vector3.up);
+
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        var grad = new Gradient();
+        grad.SetKeys(
+            new[] { new GradientColorKey(coreColor, 0f), new GradientColorKey(midColor, 0.45f), new GradientColorKey(fadeColor, 1f) },
+            new[] { new GradientAlphaKey(0.95f, 0f), new GradientAlphaKey(0.65f, 0.35f), new GradientAlphaKey(0f, 1f) });
+        col.color = new ParticleSystem.MinMaxGradient(grad);
+
+        var pr = ps.GetComponent<ParticleSystemRenderer>();
+        pr.sharedMaterial = s_softAdditiveMat;
+        pr.renderMode = ParticleSystemRenderMode.Stretch;
+        pr.velocityScale = 0.035f;
+        pr.lengthScale = 2.0f;
+        pr.shadowCastingMode = ShadowCastingMode.Off;
+        pr.receiveShadows = false;
+
+        go.SetActive(true);
+        ps.Play();
+        ps.Emit(count);
     }
 
     // ==========================================
@@ -337,7 +569,7 @@ internal static class BattleFreeAimFx
         Object.Destroy(go, duration + 0.03f);
     }
 
-    private static GameObject CreateIcicleObject(string name, Transform parent, Vector3 scale)
+    private static GameObject CreateIcicleObject(string name, Transform parent, Vector3 scale, Material overrideMat = null)
     {
         EnsureIcicleMesh();
         EnsureIcicleMaterial();
@@ -348,7 +580,7 @@ internal static class BattleFreeAimFx
         var mf = go.AddComponent<MeshFilter>();
         mf.sharedMesh = s_icicleMesh;
         var mr = go.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = s_icicleMat;
+        mr.sharedMaterial = overrideMat != null ? overrideMat : s_icicleMat;
         mr.shadowCastingMode = ShadowCastingMode.Off;
         mr.receiveShadows = false;
         return go;
@@ -358,35 +590,45 @@ internal static class BattleFreeAimFx
     {
         if (s_icicleMesh != null) return;
 
-        const int sides = 6;
-        var verts = new Vector3[sides + 2];
-        verts[0] = new Vector3(0f, 0f, 0.65f);
-        verts[sides + 1] = new Vector3(0f, 0f, -0.35f);
+        // 8각 다면체 3단 결정 창: 뾰족한 선단 + 상단 깎인 어깨 + 중허리 결정 + 테이퍼 꼬리
+        const int sides = 8;
+        Vector3 tip = new Vector3(0f, 0f, 0.72f);
+        Vector3 tail = new Vector3(0f, 0f, -0.44f);
+        var shoulder = new Vector3[sides];
+        var waist = new Vector3[sides];
         for (int i = 0; i < sides; i++)
         {
-            float rad = i * Mathf.PI * 2f / sides;
-            verts[i + 1] = new Vector3(Mathf.Cos(rad) * 0.5f, Mathf.Sin(rad) * 0.5f, -0.05f);
+            float radA = i * Mathf.PI * 2f / sides;
+            float radB = (i + 0.5f) * Mathf.PI * 2f / sides;
+            float rShoulder = (i % 2 == 0) ? 0.35f : 0.28f;
+            float rWaist = (i % 2 == 0) ? 0.50f : 0.41f;
+            shoulder[i] = new Vector3(Mathf.Cos(radB) * rShoulder, Mathf.Sin(radB) * rShoulder, 0.30f);
+            waist[i] = new Vector3(Mathf.Cos(radA) * rWaist, Mathf.Sin(radA) * rWaist, -0.02f);
         }
 
-        var flatVerts = new Vector3[sides * 6];
-        var tris = new int[sides * 6];
+        // 면당 4개 삼각형 × 8각 = 32삼각형 (플랫 셰이딩으로 크리스탈 각면 반사 강조)
+        var flatVerts = new Vector3[sides * 12];
+        var tris = new int[sides * 12];
         int vi = 0;
+
+        void AddTri(Vector3 a, Vector3 b, Vector3 c)
+        {
+            flatVerts[vi] = a;
+            flatVerts[vi + 1] = b;
+            flatVerts[vi + 2] = c;
+            tris[vi] = vi;
+            tris[vi + 1] = vi + 1;
+            tris[vi + 2] = vi + 2;
+            vi += 3;
+        }
+
         for (int i = 0; i < sides; i++)
         {
-            int cur = i + 1;
-            int next = (i + 1) % sides + 1;
-
-            flatVerts[vi] = verts[0];
-            flatVerts[vi + 1] = verts[next];
-            flatVerts[vi + 2] = verts[cur];
-            tris[vi] = vi; tris[vi + 1] = vi + 1; tris[vi + 2] = vi + 2;
-            vi += 3;
-
-            flatVerts[vi] = verts[sides + 1];
-            flatVerts[vi + 1] = verts[cur];
-            flatVerts[vi + 2] = verts[next];
-            tris[vi] = vi; tris[vi + 1] = vi + 1; tris[vi + 2] = vi + 2;
-            vi += 3;
+            int next = (i + 1) % sides;
+            AddTri(tip, shoulder[next], shoulder[i]);
+            AddTri(shoulder[i], shoulder[next], waist[next]);
+            AddTri(shoulder[i], waist[next], waist[i]);
+            AddTri(tail, waist[i], waist[next]);
         }
 
         s_icicleMesh = new Mesh { name = "ProceduralIcicleMesh" };
@@ -418,15 +660,23 @@ internal static class BattleFreeAimFx
         if (s_icicleMat != null) return;
         Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
         s_icicleMat = new Material(lit) { name = "FreeAim Icicle" };
-        Color baseColor = new Color(0.72f, 0.94f, 1f);
+        Color baseColor = new Color(0.76f, 0.96f, 1f);
         if (s_icicleMat.HasProperty("_BaseColor")) s_icicleMat.SetColor("_BaseColor", baseColor);
         if (s_icicleMat.HasProperty("_Color")) s_icicleMat.SetColor("_Color", baseColor);
-        if (s_icicleMat.HasProperty("_Metallic")) s_icicleMat.SetFloat("_Metallic", 0.1f);
-        if (s_icicleMat.HasProperty("_Smoothness")) s_icicleMat.SetFloat("_Smoothness", 0.92f);
+        if (s_icicleMat.HasProperty("_Metallic")) s_icicleMat.SetFloat("_Metallic", 0.16f);
+        if (s_icicleMat.HasProperty("_Smoothness")) s_icicleMat.SetFloat("_Smoothness", 0.96f);
         if (s_icicleMat.HasProperty("_EmissionColor"))
         {
             s_icicleMat.EnableKeyword("_EMISSION");
-            s_icicleMat.SetColor("_EmissionColor", new Color(0.25f, 0.65f, 0.95f) * 1.15f);
+            s_icicleMat.SetColor("_EmissionColor", new Color(0.28f, 0.72f, 1f) * 1.35f);
+        }
+
+        Shader add = Resources.Load<Shader>("Shaders/AdditiveFx");
+        if (add != null && add.isSupported)
+        {
+            s_iceCoreMat = new Material(add) { name = "FreeAim Icicle Core (runtime)" };
+            s_iceCoreMat.SetColor("_Color", IceCoreColor);
+            s_iceCoreMat.SetFloat("_Intensity", 2.2f);
         }
     }
 

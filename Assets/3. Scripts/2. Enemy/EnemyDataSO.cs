@@ -25,6 +25,8 @@ public class EnemyDataSO : ScriptableObject
     public int currentHealth;
     [Tooltip("공격력: 패턴 타격 데미지 = 공격력 × 패턴 배율 × 마커 배율")]
     public int power;
+    [Min(0f), Tooltip("기본 방어력 (0이면 방어력 감소 효과 적용 시 추가 피해를 입습니다)")]
+    public float defense;
     [Tooltip("행동 속도: 행동값 = 10000 / 속도. 클수록 턴이 자주 옵니다.")]
     public int baseSpeed;
     [Min(0), Tooltip("전투에서 이 몬스터를 처치하고 승리했을 때 받는 경험치")]
@@ -41,6 +43,10 @@ public class EnemyDataSO : ScriptableObject
     public string idleState;
     [Tooltip("HP가 0이 되면 재생할 상태. 끝나면 쓰러진 자세로 멈춥니다.")]
     public string deathState;
+    [Tooltip("켜면 공격 전 접근·복귀 시 달리지 않고 그림자 잔상을 남기며 순간이동합니다. (뱀파이어 등)")]
+    public bool useTeleportApproach;
+    [Tooltip("순간이동 잔상 및 안개 이펙트 색")]
+    public Color teleportColor = new Color(0.55f, 0.08f, 0.16f, 0.85f);
 
     [Header("필드 배회 / 추적")]
     [Tooltip("시작 위치 주변을 배회하는 반경 (m)")]

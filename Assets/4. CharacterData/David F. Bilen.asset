@@ -15,7 +15,7 @@ MonoBehaviour:
   playerName: David
   playerPrefab: {fileID: 5596614905003383511, guid: 1290a07f29aec5c46a14621ed67c4140, type: 3}
   fieldPlayerPrefab: {fileID: 916288567358151568, guid: cff03d4d411e8ea43b356f41925db42e, type: 3}
-  playerturnSprite: {fileID: 21300000, guid: 237feedaa70accf4094461aa81fb5e77, type: 3}
+  playerturnSprite: {fileID: 21300000, guid: 1b72eb1f849770a4798db9d648515878, type: 2}
   facePortrait: {fileID: 21300000, guid: 1b72eb1f849770a4798db9d648515878, type: 2}
   previewAnimator: {fileID: 9100000, guid: e393f8eb41cd0d7489c0202311e8faa3, type: 2}
   skillSelectionYawOffset: 0
@@ -27,11 +27,19 @@ MonoBehaviour:
   power: 12
   defense: 5
   baseSpeed: 200
-  healthPerLevel: 20
-  attackGrowthInterval: 2
-  attackGrowthAmount: 1
-  defenseGrowthInterval: 3
-  defenseGrowthAmount: 5
+  baseVitality: 5
+  basePower: 2
+  baseDefense: 3
+  baseLuck: 0
+  vitalityWeight: 1.25
+  powerWeight: 1
+  defenseWeight: 1.15
+  luckWeight: 0.8
+  healthPerLevel: 0
+  attackGrowthInterval: 1
+  attackGrowthAmount: 0
+  defenseGrowthInterval: 1
+  defenseGrowthAmount: 0
   twinEnergyBolts: 0
   freeAimStyle: 0
   freeAimApCost: 1
@@ -41,10 +49,10 @@ MonoBehaviour:
   apGainOnAttack: 1
   apGainOnParry: 1
   battleSkills:
-  - displayName: "\uC2A4\uD0AC 1"
+  - displayName: "\uAE30\uC0AC\uC758 \uB3CC\uC9C4"
     apCost: 2
     requiredLevel: 1
-    damageMultiplier: 2
+    damageMultiplier: 2.5
     timingPattern:
     - secondsPerTurn: 0.98
       startDegrees: 98
@@ -509,10 +517,30 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
     strongHit: 0
-  - displayName: "\uC2A4\uD0AC 2"
-    apCost: 5
-    requiredLevel: 2
-    damageMultiplier: 3.5
+    perfectDamageMultiplier: 1.25
+    shockedDamageMultiplier: 0
+    perfectApGain: 0
+    baseBurnTurns: 3
+    perfectBurnTurns: 0
+    burnDamageRatio: 0.1
+    baseShockTurns: 3
+    applyBleedOnPerfect: 0
+    bleedTurns: 3
+    bleedDefenseReduction: 0
+    bleedMaxHpDamageRatio: 0.02
+    powerBuffRatio: 0
+    powerBuffTurns: 0
+    perfectPowerBuffRatio: 0
+    perfectPowerBuffTurns: 0
+    healTurns: 0
+    healMaxHpRatio: 0
+    perfectHealMaxHpRatio: 0
+    applyConfusionOnPerfect: 0
+    confusionTurns: 3
+  - displayName: "\uC608\uB9AC\uD55C \uCE7C\uB0A0"
+    apCost: 3
+    requiredLevel: 1
+    damageMultiplier: 3.25
     timingPattern:
     - secondsPerTurn: 1.07
       startDegrees: 145
@@ -1088,6 +1116,138 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
     strongHit: 1
+    perfectDamageMultiplier: 1
+    shockedDamageMultiplier: 0
+    perfectApGain: 0
+    baseBurnTurns: 3
+    perfectBurnTurns: 0
+    burnDamageRatio: 0.1
+    baseShockTurns: 3
+    applyBleedOnPerfect: 1
+    bleedTurns: 3
+    bleedDefenseReduction: 0
+    bleedMaxHpDamageRatio: 0.02
+    powerBuffRatio: 0
+    powerBuffTurns: 0
+    perfectPowerBuffRatio: 0
+    perfectPowerBuffTurns: 0
+    healTurns: 0
+    healMaxHpRatio: 0
+    perfectHealMaxHpRatio: 0
+    applyConfusionOnPerfect: 0
+    confusionTurns: 3
+  - displayName: "\uBD88\uAF43 \uBAB8"
+    apCost: 5
+    requiredLevel: 2
+    damageMultiplier: 0
+    timingPattern:
+    - secondsPerTurn: 1.05
+      startDegrees: 110
+      sweepDegrees: 68
+      counterclockwise: 0
+    - secondsPerTurn: 0.92
+      startDegrees: 225
+      sweepDegrees: 62
+      counterclockwise: 1
+    delivery: 3
+    projectilePrefab: {fileID: 0}
+    extraApproachDistance: 0
+    clip: {fileID: 0}
+    animatorState: 
+    hitPoint: 0.5
+    comboHitPoints: []
+    animSpeed: 1.2
+    advanceOverClip:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    yawOverClip:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    strongHit: 0
+    perfectDamageMultiplier: 1
+    shockedDamageMultiplier: 0
+    perfectApGain: 0
+    baseBurnTurns: 3
+    perfectBurnTurns: 0
+    burnDamageRatio: 0.1
+    baseShockTurns: 3
+    applyBleedOnPerfect: 0
+    bleedTurns: 3
+    bleedDefenseReduction: 0
+    bleedMaxHpDamageRatio: 0.02
+    powerBuffRatio: 0.3
+    powerBuffTurns: 2
+    perfectPowerBuffRatio: 0.5
+    perfectPowerBuffTurns: 3
+    healTurns: 0
+    healMaxHpRatio: 0
+    perfectHealMaxHpRatio: 0
+    applyConfusionOnPerfect: 0
+    confusionTurns: 3
+  - displayName: "\uC804\uACA9 \uCC0C\uB974\uAE30"
+    apCost: 9
+    requiredLevel: 5
+    damageMultiplier: 12
+    timingPattern:
+    - secondsPerTurn: 0.98
+      startDegrees: 84
+      sweepDegrees: 62
+      counterclockwise: 0
+    - secondsPerTurn: 0.88
+      startDegrees: 196
+      sweepDegrees: 56
+      counterclockwise: 1
+    - secondsPerTurn: 0.82
+      startDegrees: 300
+      sweepDegrees: 54
+      counterclockwise: 0
+    delivery: 0
+    projectilePrefab: {fileID: 0}
+    extraApproachDistance: 0.55
+    clip: {fileID: 7400000, guid: e76f8cab822efb84bb0c05c23c7099e4, type: 2}
+    animatorState: Base Layer.David@Skill1
+    hitPoint: 0.65
+    comboHitPoints: []
+    animSpeed: 1.4
+    advanceOverClip:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    yawOverClip:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    strongHit: 1
+    perfectDamageMultiplier: 1
+    shockedDamageMultiplier: 18
+    perfectApGain: 3
+    baseBurnTurns: 3
+    perfectBurnTurns: 0
+    burnDamageRatio: 0.1
+    baseShockTurns: 3
+    applyBleedOnPerfect: 0
+    bleedTurns: 3
+    bleedDefenseReduction: 0
+    bleedMaxHpDamageRatio: 0.02
+    powerBuffRatio: 0
+    powerBuffTurns: 0
+    perfectPowerBuffRatio: 0
+    perfectPowerBuffTurns: 0
+    healTurns: 0
+    healMaxHpRatio: 0
+    perfectHealMaxHpRatio: 0
+    applyConfusionOnPerfect: 0
+    confusionTurns: 3
   walkSpeed: 4
   runSpeed: 10
   jumpHeight: 1.5

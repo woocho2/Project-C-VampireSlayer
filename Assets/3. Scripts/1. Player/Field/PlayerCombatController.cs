@@ -324,6 +324,8 @@ public class PlayerCombatController : MonoBehaviour
 
         m_ani.PlayAction(PlayerAniController.ActionType.Attack, attackFadeTime);
         m_move.BeginAction(facing, distance, lungeDuration, lungeDelay);
+        if (m_cData == null || !m_cData.twinEnergyBolts)
+            BattleSwordFx.AttachBladeTrail(transform, 0.38f, empowered: false);
     }
 
     private void StartCast()
@@ -398,6 +400,7 @@ public class PlayerCombatController : MonoBehaviour
             if (enemy == null || enemy.m_eData == null) continue;
 
             m_swingHitDone = true;
+            BattleSwordFx.SlashImpact(transform.position, enemy.transform.position, comboIndex: 0, strong: false, empowered: true);
             GameManager.Instance.StartBattleTransition(enemy, transform, true);
             return;
         }

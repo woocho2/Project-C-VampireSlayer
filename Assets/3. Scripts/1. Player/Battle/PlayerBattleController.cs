@@ -1,7 +1,9 @@
 using System.Collections;
+using System.Collections.Generic;
 using DG.Tweening;
 using UnityEngine;
 using UnityEngine.Animations;
+using UnityEngine.EventSystems;
 using UnityEngine.Playables;
 using UnityEngine.InputSystem;
 
@@ -57,7 +59,6 @@ public class PlayerBattleController : MonoBehaviour
     [Tooltip("제자리로 돌아가는 시간(초)")]
     public float attackReturnTime = 0.4f;
 
-    private const float PerfectSkillDamageMultiplier = 1.5f;
     private const float SkillBlendTime = 0.12f;
     private const float MovingSkillHitDistance = 1.1f;
     private const float MinimumSkillDistance = 0.8f;
@@ -66,12 +67,24 @@ public class PlayerBattleController : MonoBehaviour
     private static readonly int TeresAttack1State = Animator.StringToHash("Base Layer.Teres@Attack1");
     private static readonly int TeresAttack2State = Animator.StringToHash("Base Layer.Teres@Attack2");
 
+    private enum PendingActionKind { None, Attack, Skill, Item }
+
     private float m_parryPressTime = float.NegativeInfinity;
     private float m_dodgePressTime = float.NegativeInfinity;
     private float m_inputLockedUntil = float.NegativeInfinity;
     private bool isDefendingMode = false;
     private Transform m_defendAttacker;
     private bool m_defendPartyWide;
+
+    private PendingActionKind m_pendingKind = PendingActionKind.None;
+    private BattleSkill m_pendingSkill;
+    private BattleItemType m_pendingItem;
+    private bool m_pendingAllyTarget;
+    private Color m_pendingAccent = Color.white;
+    private int m_targetIndex;
+    private int m_targetOpenedFrame = -1;
+    private readonly List<UnitController> m_targetCandidates = new List<UnitController>(4);
+    private readonly RaycastHit[] m_targetPickHits = new RaycastHit[16];
 
     private void Awake()
     {
@@ -84,6 +97,7 @@ public class PlayerBattleController : MonoBehaviour
     {
         m_freeAim?.ForceCancel();
         m_defenseMotion?.ResetImmediately();
+        ClearTargetSelectionState();
         if (isMyTurn && BattleUIManager.Instance != null) BattleUIManager.Instance.ClosePlayerCommands();
         isMyTurn = false;
         if (activeSkillTiming != null) activeSkillTiming.Cancel();
@@ -102,30 +116,135 @@ public class PlayerBattleController : MonoBehaviour
         isMyTurn = true;
 
         if (BattleUIManager.Instance != null)
-            BattleUIManager.Instance.OpenPlayerCommands(OnAttackCommand, OnSkillCommand);
+            BattleUIManager.Instance.OpenPlayerCommands(OnAttackCommand, OnSkillCommand, OnItemCommand);
     }
 
-    /// <summary>일반 공격 (F 키 / 공격 버튼)</summary>
+    /// <summary>전투 아이템 선택창을 엽니다 (Q 키 / 아이템 버튼).</summary>
+    public void OnItemCommand()
+    {
+        if (!isMyTurn || BattleUIManager.Instance == null) return;
+        BattleUIManager.Instance.OpenItemMenu(OnBattleItemPicked, OnSubMenuCancelled);
+    }
+
+    private void OnSubMenuCancelled()
+    {
+        if (!isMyTurn) return;
+        if (BattleCameraManager.Instance != null && m_unitEnemy != null)
+            BattleCameraManager.Instance.SetPlayerBackView(m_unitPlayer.transform, m_unitEnemy.transform);
+        BattleUIManager.Instance?.OpenPlayerCommands(OnAttackCommand, OnSkillCommand, OnItemCommand);
+    }
+
+    private void OnBattleItemPicked(BattleItemType itemType)
+    {
+        if (!isMyTurn) return;
+        bool needDead = BattleItemCatalog.TargetsDeadAlly(itemType);
+        CollectAllyCandidates(needDead);
+        if (m_targetCandidates.Count == 0)
+        {
+            OnSubMenuCancelled();
+            return;
+        }
+
+        int preferredIndex = FindPreferredItemTargetIndex(itemType);
+        int count = GameManager.Instance != null ? GameManager.Instance.GetItemCount(itemType) : 0;
+        string summary = $"{BattleItemCatalog.GetDisplayName(itemType)}  ·  남은 수량 x{count}";
+        BeginTargetSelection(
+            PendingActionKind.Item,
+            summary,
+            BattleItemCatalog.GetAccentColor(itemType),
+            allySide: true,
+            preferredIndex,
+            skill: null,
+            itemType: itemType);
+    }
+
+    private void UseBattleItem(BattleItemType itemType, UnitController target)
+    {
+        if (!isMyTurn || target == null) return;
+        bool needDead = BattleItemCatalog.TargetsDeadAlly(itemType);
+        if (needDead ? target.currentHP > 0 : target.currentHP <= 0) return;
+
+        var gm = GameManager.Instance;
+        if (gm == null || !gm.TryConsumeItem(itemType)) return;
+
+        DisableButtonsAndHideUI();
+
+        string notice = string.Empty;
+        switch (itemType)
+        {
+            case BattleItemType.HealPotion:
+            {
+                int amount = Mathf.Max(1, Mathf.RoundToInt(target.maxHP * 0.50f));
+                target.Heal(amount);
+                BattleMagicFx.HealPulse(target.transform);
+                notice = $"{target.unitName} 체력 +{amount} 회복!";
+                break;
+            }
+            case BattleItemType.RevivePotion:
+            {
+                int amount = Mathf.Max(1, Mathf.RoundToInt(target.maxHP * 0.30f));
+                target.Revive(amount);
+                BattleMagicFx.HealPulse(target.transform, revive: true);
+                notice = $"{target.unitName} 부활! (HP +{amount})";
+                break;
+            }
+            case BattleItemType.ManaPotion:
+            {
+                target.GainAP(5);
+                BattleMagicFx.ManaPulse(target.transform);
+                BattleUIManager.Instance?.ShowWorldPopup(target, "+5 AP", BattlePopupKind.Mana);
+                notice = $"{target.unitName} AP +5 회복!";
+                break;
+            }
+        }
+
+        if (BattleCameraManager.Instance != null)
+        {
+            Transform enemyRef = m_unitEnemy != null ? m_unitEnemy.transform : transform;
+            BattleCameraManager.Instance.ShowShot(BattleCameraManager.Shot.AllyTarget, target.transform, enemyRef);
+        }
+        if (BattleUIManager.Instance != null && !string.IsNullOrEmpty(notice))
+            BattleUIManager.Instance.ShowActionNotification(notice);
+
+        StartCoroutine(FinishTimedActionRoutine(0.6f));
+    }
+
+    private IEnumerator FinishTimedActionRoutine(float delay)
+    {
+        yield return new WaitForSeconds(delay);
+        if (BattleUIManager.Instance != null)
+            BattleUIManager.Instance.HideActionNotification();
+        EndTurn();
+    }
+
+    /// <summary>일반 공격 (F 키 / 공격 버튼 → 적 대상 선택 진입)</summary>
     public void OnAttackCommand()
     {
-        // 행동 패널이 닫히는 0.2초 동안 버튼을 한 번 더 눌러도 턴이 두 번 실행되지 않도록 막습니다.
-        if (!isMyTurn) return;
+        if (!isMyTurn || m_pendingKind != PendingActionKind.None) return;
         if (m_unitEnemy == null || turnFinishedCallback == null) { EndTurn(); return; }
-        DisableButtonsAndHideUI();
-        // 공격 동안은 옆에서 공격자와 대상을 함께 잡는 투샷 (돌진하면 카메라가 따라감)
-        if (BattleCameraManager.Instance != null)
-            BattleCameraManager.Instance.ShowShot(BattleCameraManager.Shot.TwoShot, m_unitPlayer.transform, m_unitEnemy.transform);
-        StartCoroutine(AttackRoutine());
+
+        CollectEnemyCandidates();
+        if (m_targetCandidates.Count == 0) { EndTurn(); return; }
+
+        int preferred = Mathf.Max(0, m_targetCandidates.IndexOf(m_unitEnemy));
+        BeginTargetSelection(
+            PendingActionKind.Attack,
+            $"일반 공격  ·  기본 피해 {BattleDamage.Outgoing(m_unitPlayer, 1f, DamageSource.Attack)}",
+            new Color(0.92f, 0.34f, 0.36f, 1f),
+            allySide: false,
+            preferred,
+            skill: null,
+            itemType: default);
     }
 
     /// <summary>현재 캐릭터의 스킬 선택창을 엽니다.</summary>
     public void OnSkillCommand()
     {
-        if (isMyTurn && BattleUIManager.Instance != null)
+        if (isMyTurn && m_pendingKind == PendingActionKind.None && BattleUIManager.Instance != null)
             BattleUIManager.Instance.OpenSkillMenu(m_unitPlayer, TryStartSkill);
     }
 
-    /// <summary>지정한 전투 슬롯에 장착된 스킬을 사용합니다.</summary>
+    /// <summary>지정한 전투 슬롯에 장착된 스킬을 대상으로 지정합니다.</summary>
     public void TryStartSkill(int index)
     {
         if (!isMyTurn) return;
@@ -134,8 +253,7 @@ public class PlayerBattleController : MonoBehaviour
         BattleSkill skill = GameManager.Instance?.GetEquippedSkill(m_unitPlayer.PlayerData, index);
         if (skill == null) return;
 
-        // AP가 부족하면 턴을 소모하지 않고 알려만 줍니다.
-        if (!m_unitPlayer.ConsumeAP(skill.apCost))
+        if (m_unitPlayer.currentAP < skill.apCost)
         {
             if (BattleUIManager.Instance != null)
             {
@@ -145,10 +263,88 @@ public class PlayerBattleController : MonoBehaviour
             return;
         }
 
+        bool isSelf = skill.delivery == BattleSkillDelivery.SelfBuff;
+        bool isAllyHeal = skill.delivery == BattleSkillDelivery.AllyHeal;
+        bool allySide = isSelf || isAllyHeal;
+
+        m_targetCandidates.Clear();
+        int preferredIndex = 0;
+        if (isSelf)
+        {
+            m_targetCandidates.Add(m_unitPlayer);
+        }
+        else if (isAllyHeal)
+        {
+            CollectAllyCandidates(needDead: false);
+            preferredIndex = FindLowestHpAllyIndex();
+        }
+        else
+        {
+            CollectEnemyCandidates();
+            preferredIndex = Mathf.Max(0, m_targetCandidates.IndexOf(m_unitEnemy));
+        }
+
+        if (m_targetCandidates.Count == 0) return;
+
+        BattleUIManager.Instance?.SkillMenu?.Close();
+        BeginTargetSelection(
+            PendingActionKind.Skill,
+            $"{skill.displayName}  ·  AP {skill.apCost}",
+            GetSkillTargetColor(skill),
+            allySide,
+            preferredIndex,
+            skill,
+            itemType: default);
+    }
+
+    private void StartAllyHealSkill(BattleSkill skill, UnitController ally)
+    {
+        if (!isMyTurn || ally == null || ally.currentHP <= 0) return;
+        if (!m_unitPlayer.ConsumeAP(skill.apCost)) return;
+
         DisableButtonsAndHideUI();
         if (BattleCameraManager.Instance != null)
-            BattleCameraManager.Instance.ShowShot(BattleCameraManager.Shot.TwoShot, m_unitPlayer.transform, m_unitEnemy.transform);
-        StartCoroutine(SkillRoutine(skill));
+        {
+            Transform enemyRef = m_unitEnemy != null ? m_unitEnemy.transform : transform;
+            BattleCameraManager.Instance.ShowShot(BattleCameraManager.Shot.AllyTarget, ally.transform, enemyRef);
+        }
+        StartCoroutine(AllyHealRoutine(skill, ally));
+    }
+
+    private IEnumerator AllyHealRoutine(BattleSkill skill, UnitController ally)
+    {
+        Quaternion homeRotation = transform.rotation;
+        if (ally != m_unitPlayer)
+        {
+            Vector3 dir = ally.transform.position - transform.position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude > 0.001f)
+                yield return transform.DORotateQuaternion(Quaternion.LookRotation(dir), 0.2f).WaitForCompletion();
+        }
+
+        BattleUIManager.Instance?.ShowActionNotification($"{skill.displayName}!");
+
+        var ui = BattleUIManager.Instance;
+        var timing = ui != null ? ui.SkillTiming : null;
+        bool perfectTiming = false;
+        if (timing != null)
+        {
+            activeSkillTiming = timing;
+            yield return timing.Play(skill);
+            activeSkillTiming = null;
+            perfectTiming = timing.Succeeded;
+        }
+
+        float ratio = perfectTiming && skill.perfectHealMaxHpRatio > 0f ? skill.perfectHealMaxHpRatio : skill.healMaxHpRatio;
+        int turns = skill.healTurns > 0 ? skill.healTurns : 3;
+        ally.ApplyRegen(turns, ratio);
+        BattleMagicFx.HealPulse(ally.transform);
+        BattleUIManager.Instance?.ShowActionNotification($"{ally.unitName} 지속 회복 ({turns}턴 · 매 턴 {Mathf.RoundToInt(ratio * 100f)}%)");
+
+        yield return transform.DORotateQuaternion(GetHomeFacingRotation(transform.position, homeRotation), 0.25f).WaitForCompletion();
+        yield return new WaitForSeconds(0.55f);
+        BattleUIManager.Instance?.HideActionNotification();
+        EndTurn();
     }
 
     /// <summary>
@@ -157,13 +353,41 @@ public class PlayerBattleController : MonoBehaviour
     /// </summary>
     private IEnumerator SkillRoutine(BattleSkill skill)
     {
+        if (skill.delivery == BattleSkillDelivery.SelfBuff)
+        {
+            BattleUIManager.Instance?.ShowActionNotification($"{skill.displayName}!");
+            var buffUi = BattleUIManager.Instance;
+            var buffTiming = buffUi != null ? buffUi.SkillTiming : null;
+            bool buffPerfect = false;
+            if (buffTiming != null)
+            {
+                activeSkillTiming = buffTiming;
+                yield return buffTiming.Play(skill);
+                activeSkillTiming = null;
+                buffPerfect = buffTiming.Succeeded;
+            }
+
+            float ratio = buffPerfect && skill.perfectPowerBuffRatio > 0f ? skill.perfectPowerBuffRatio : skill.powerBuffRatio;
+            int turns = buffPerfect && skill.perfectPowerBuffTurns > 0 ? skill.perfectPowerBuffTurns : skill.powerBuffTurns;
+            m_unitPlayer.ApplyAttackBuff(ratio, turns);
+            BattleSwordFx.FlameBodyBuff(m_unitPlayer.transform);
+            BattleUIManager.Instance?.ShowActionNotification($"{skill.displayName}! 공격력 +{Mathf.RoundToInt(ratio * 100f)}% ({turns}턴)");
+            yield return new WaitForSeconds(0.75f);
+            BattleUIManager.Instance?.HideActionNotification();
+            EndTurn();
+            yield break;
+        }
+
         AnimationClip clip = skill.clip;
         float[] hitPoints = skill.comboHitPoints is { Length: > 0 }
             ? (float[])skill.comboHitPoints.Clone()
             : new[] { skill.hitPoint };
         System.Array.Sort(hitPoints);
         float skillAnimSpeed = skill.animSpeed > 0f ? skill.animSpeed : 1f;
-        int damage = BattleDamage.Outgoing(m_unitPlayer, skill.damageMultiplier, DamageSource.Skill);
+        float activeMultiplier = skill.damageMultiplier;
+        if (skill.shockedDamageMultiplier > activeMultiplier && m_unitEnemy != null && m_unitEnemy.IsShocked)
+            activeMultiplier = skill.shockedDamageMultiplier;
+        int damage = BattleDamage.Outgoing(m_unitPlayer, activeMultiplier, DamageSource.Skill, out bool skillCrit);
 
         Vector3 home = m_unitPlayer.originalPosition;
         Quaternion homeRotation = transform.rotation;
@@ -180,13 +404,17 @@ public class PlayerBattleController : MonoBehaviour
 
         var ui = BattleUIManager.Instance;
         var timing = ui != null ? ui.SkillTiming : null;
+        bool perfectTiming = false;
         if (timing != null)
         {
             activeSkillTiming = timing;
             yield return timing.Play(skill);
             activeSkillTiming = null;
-            if (timing != null && timing.Succeeded)
-                damage = Mathf.RoundToInt(damage * PerfectSkillDamageMultiplier);
+            perfectTiming = timing != null && timing.Succeeded;
+            if (perfectTiming && skill.perfectDamageMultiplier > 1f)
+                damage = Mathf.RoundToInt(damage * skill.perfectDamageMultiplier);
+            if (perfectTiming && skill.perfectApGain > 0)
+                m_unitPlayer.GainAP(skill.perfectApGain);
         }
 
         if (useAnimatorState)
@@ -200,8 +428,13 @@ public class PlayerBattleController : MonoBehaviour
             anim.speed = skillAnimSpeed;
             anim.CrossFadeInFixedTime(skillState, SkillBlendTime, 0, 0f);
             float duration = Mathf.Max(0.001f, clip.length / skillAnimSpeed);
-            yield return PlaySkillHits(skill, duration, hitPoints, damage, skill.advanceOverClip);
+            yield return PlaySkillHits(skill, duration, hitPoints, damage, skill.advanceOverClip, perfectTiming, skillCrit);
             anim.speed = previousSpeed;
+            if (BattleManager.Instance?.IsVictoryTriggered == true)
+            {
+                EndTurn();
+                yield break;
+            }
             anim.CrossFadeInFixedTime(DavidCombatIdleState, SkillBlendTime, 0, 0f);
         }
         else if (clip != null && anim != null)
@@ -213,10 +446,15 @@ public class PlayerBattleController : MonoBehaviour
             playable.SetSpeed(skillAnimSpeed);
 
             float duration = Mathf.Max(0.001f, clip.length / skillAnimSpeed);
-            yield return PlaySkillHits(skill, duration, hitPoints, damage);
+            yield return PlaySkillHits(skill, duration, hitPoints, damage, perfectTiming: perfectTiming, isCritical: skillCrit);
 
             if (graph.IsValid()) graph.Destroy();
             anim.applyRootMotion = prevRootMotion;
+            if (BattleManager.Instance?.IsVictoryTriggered == true)
+            {
+                EndTurn();
+                yield break;
+            }
         }
         else
         {
@@ -228,19 +466,26 @@ public class PlayerBattleController : MonoBehaviour
                 anim.SetTrigger("DoAttack");
             }
             yield return new WaitForSeconds(attackHitDelay / attackAnimSpeed);
-            yield return ResolveSkillHit(skill, damage, finalHit: true);
+            yield return ResolveSkillHit(skill, damage, finalHit: true, perfectTiming: perfectTiming, isCritical: skillCrit);
+            if (BattleManager.Instance?.IsVictoryTriggered == true)
+            {
+                if (anim != null) anim.speed = prevSpeed;
+                EndTurn();
+                yield break;
+            }
             yield return new WaitForSeconds(attackRecoverTime / attackAnimSpeed * 0.6f);
             if (anim != null) anim.speed = prevSpeed;
         }
 
         yield return StartCoroutine(ReturnHome(home, homeRotation));
 
-        yield return new WaitForSeconds(0.15f);
+        if (BattleManager.Instance?.IsVictoryTriggered != true)
+            yield return new WaitForSeconds(0.15f);
         EndTurn();
     }
 
     private IEnumerator PlaySkillHits(BattleSkill skill, float duration, float[] hitPoints, int totalDamage,
-        AnimationCurve advance = null)
+        AnimationCurve advance = null, bool perfectTiming = false, bool isCritical = false)
     {
         Vector3 startPosition = transform.position;
         Quaternion startRotation = transform.rotation;
@@ -251,6 +496,13 @@ public class PlayerBattleController : MonoBehaviour
         float startTime = Time.time;
         float recoveryPoint = Mathf.Lerp(Mathf.Clamp01(hitPoints[^1]), 1f, 0.85f);
         bool pendingCharge = skill.delivery != BattleSkillDelivery.Melee;
+        bool isMeleeSkill = skill.delivery == BattleSkillDelivery.Melee && m_unitPlayer.PlayerData?.twinEnergyBolts != true;
+        if (isMeleeSkill)
+        {
+            Color trailColor = skill.strongHit ? BattleSwordFx.SkillCrimsonColor : BattleSwordFx.SkillGoldColor;
+            BattleSwordFx.BladeIgnite(transform, skill.strongHit);
+            BattleSwordFx.AttachBladeTrail(transform, duration * recoveryPoint, empowered: true, trailColor, BattleSwordFx.SteelCoreColor);
+        }
         float chargeStart = Mathf.Max(0f, Mathf.Clamp01(hitPoints[0]) - 0.2f);
 
         // 타이밍 보너스까지 계산된 최종 피해를 나눠, 홀수 피해도 합계가 달라지지 않게 합니다.
@@ -277,10 +529,12 @@ public class PlayerBattleController : MonoBehaviour
 
             while (nextHit < hitPoints.Length && progress >= Mathf.Clamp01(hitPoints[nextHit]))
             {
-                int damage = damagePerHit + (nextHit >= hitPoints.Length - remainder ? 1 : 0);
+                int hitIndex = nextHit;
+                int damage = damagePerHit + (hitIndex >= hitPoints.Length - remainder ? 1 : 0);
                 bool finalHit = ++nextHit == hitPoints.Length;
                 if (damage > 0)
-                    yield return ResolveSkillHit(skill, damage, finalHit);
+                    yield return ResolveSkillHit(skill, damage, finalHit, hitIndex, perfectTiming, isCritical);
+                if (BattleManager.Instance?.IsVictoryTriggered == true) yield break;
             }
 
             if (progress < recoveryPoint) yield return null;
@@ -298,7 +552,8 @@ public class PlayerBattleController : MonoBehaviour
         // 일반 공격으로 AP를 모아 스킬을 쓰는 구조
         if (m_unitPlayer.PlayerData != null) m_unitPlayer.GainAP(m_unitPlayer.PlayerData.apGainOnAttack);
 
-        yield return new WaitForSeconds(0.15f);
+        if (BattleManager.Instance?.IsVictoryTriggered != true)
+            yield return new WaitForSeconds(0.15f);
         EndTurn();
     }
 
@@ -315,12 +570,12 @@ public class PlayerBattleController : MonoBehaviour
             anim.SetTrigger("DoAttack");
         }
 
-        int damage = BattleDamage.Outgoing(m_unitPlayer, 1f, DamageSource.Attack);
+        int damage = BattleDamage.Outgoing(m_unitPlayer, 1f, DamageSource.Attack, out bool attackCrit);
         int firstDamage = (damage + 1) / 2;
         yield return WaitForRelease(anim, TeresAttack1State, 0.4f);
-        Coroutine first = StartCoroutine(FireEnergyBall(anim, HumanBodyBones.RightHand, firstDamage));
+        Coroutine first = StartCoroutine(FireEnergyBall(anim, HumanBodyBones.RightHand, firstDamage, attackCrit));
         yield return WaitForRelease(anim, TeresAttack2State, 0.4f);
-        Coroutine second = StartCoroutine(FireEnergyBall(anim, HumanBodyBones.LeftHand, damage - firstDamage));
+        Coroutine second = StartCoroutine(FireEnergyBall(anim, HumanBodyBones.LeftHand, damage - firstDamage, attackCrit));
         yield return first;
         yield return second;
 
@@ -345,12 +600,12 @@ public class PlayerBattleController : MonoBehaviour
         }
     }
 
-    private IEnumerator FireEnergyBall(Animator anim, HumanBodyBones hand, int damage)
+    private IEnumerator FireEnergyBall(Animator anim, HumanBodyBones hand, int damage, bool isCritical = false)
     {
         UnitController target = m_unitEnemy;
         if (target == null) yield break;
         yield return BattleMagicFx.Fly(GetCastOrigin(GetCastHand(anim, hand)), target.transform, null);
-        ApplyMagicDamage(target, damage, Color.white, 0.7f);
+        ApplyMagicDamage(target, damage, Color.white, 0.7f, spell: false, isCritical: isCritical);
     }
 
     private static Transform GetCastHand(Animator anim, HumanBodyBones hand) =>
@@ -362,11 +617,19 @@ public class PlayerBattleController : MonoBehaviour
         return origin + transform.forward * 0.15f;
     }
 
-    private IEnumerator ResolveSkillHit(BattleSkill skill, int damage, bool finalHit)
+    private IEnumerator ResolveSkillHit(BattleSkill skill, int damage, bool finalHit, int hitIndex = 0, bool perfectTiming = false, bool isCritical = false)
     {
         if (skill.delivery == BattleSkillDelivery.Melee)
         {
-            yield return HitEnemy(damage, skill.strongHit && finalHit, !finalHit);
+            bool shockedBonus = skill.shockedDamageMultiplier > skill.damageMultiplier && m_unitEnemy != null && m_unitEnemy.IsShocked;
+            yield return HitEnemy(damage, skill.strongHit && finalHit, !finalHit, hitIndex, empowered: true, crimsonAccent: skill.strongHit, isCritical: isCritical);
+            if (skill.perfectApGain > 0 && finalHit && m_unitEnemy != null)
+                BattleSwordFx.ElectricThrustImpact(transform.position, m_unitEnemy.transform.position, shockedBonus);
+            if (perfectTiming && skill.applyBleedOnPerfect && hitIndex == 0 && m_unitEnemy != null && m_unitEnemy.currentHP > 0)
+            {
+                m_unitEnemy.ApplyBleed(skill.bleedTurns, skill.bleedDefenseReduction, skill.bleedMaxHpDamageRatio);
+                BattleSwordFx.BleedPulse(m_unitEnemy.transform);
+            }
             yield break;
         }
 
@@ -378,26 +641,42 @@ public class PlayerBattleController : MonoBehaviour
             yield return BattleMagicFx.Fly(GetCastOrigin(GetCastHand(anim, HumanBodyBones.RightHand)), target.transform, skill.projectilePrefab);
             if (target == null || target.currentHP <= 0) yield break;
             BattleMagicFx.FireImpact(target.transform);
-            if (ApplyMagicDamage(target, damage, BattleMagicFx.FireColor, 1.25f, spell: true))
-                target.ApplyBurn(Mathf.Max(1, Mathf.RoundToInt(damage * 0.25f)), 3);
+            if (ApplyMagicDamage(target, damage, BattleMagicFx.FireColor, 1.25f, spell: true, isCritical: isCritical))
+            {
+                int burnTurns = perfectTiming && skill.perfectBurnTurns > 0
+                    ? skill.perfectBurnTurns
+                    : (skill.baseBurnTurns > 0 ? skill.baseBurnTurns : 3);
+                float burnRatio = skill.burnDamageRatio > 0f ? skill.burnDamageRatio : 0.10f;
+                target.ApplyBurn(Mathf.Max(1, Mathf.RoundToInt(damage * burnRatio)), burnTurns);
+            }
         }
         else if (skill.delivery == BattleSkillDelivery.Lightning)
         {
             BattleMagicFx.StrikeLightning(target.transform);
-            if (ApplyMagicDamage(target, damage, BattleMagicFx.LightningColor, 1.6f))
+            if (ApplyMagicDamage(target, damage, BattleMagicFx.LightningColor, 1.6f, spell: false, isCritical: isCritical))
             {
-                target.ApplyShock();
+                target.ApplyShock(skill.baseShockTurns > 0 ? skill.baseShockTurns : 3);
                 BattleManager.Instance?.RefreshTurnOrder();
+            }
+        }
+        else if (skill.delivery == BattleSkillDelivery.EarthFury)
+        {
+            BattleMagicFx.EarthFury(target.transform);
+            if (ApplyMagicDamage(target, damage, new Color(0.95f, 0.62f, 0.20f, 1f), 1.9f, spell: true, isCritical: isCritical) &&
+                perfectTiming && skill.applyConfusionOnPerfect)
+            {
+                target.ApplyConfusion(skill.confusionTurns > 0 ? skill.confusionTurns : 3);
+                BattleMagicFx.ConfusionPulse(target.transform);
             }
         }
     }
 
-    private static bool ApplyMagicDamage(UnitController target, int damage, Color color, float scale, bool spell = false)
+    private static bool ApplyMagicDamage(UnitController target, int damage, Color color, float scale, bool spell = false, bool isCritical = false)
     {
         if (target == null || target.currentHP <= 0) return false;
         HitSparkFx.MagicImpact(BattleMagicFx.ImpactPoint(target.transform), color, scale, spell);
         BattleCameraManager.Instance?.Shake(0.09f * scale, 0.22f);
-        return damage > 0 && !target.TakeDamage(damage);
+        return damage > 0 && !target.TakeDamage(damage, ignoreDefense: false, isCritical: isCritical);
     }
 
     /// <summary>
@@ -420,11 +699,17 @@ public class PlayerBattleController : MonoBehaviour
             anim.speed = attackAnimSpeed;
             anim.SetTrigger("DoAttack");
         }
+        BattleSwordFx.AttachBladeTrail(transform, (attackHitDelay + attackRecoverTime * 0.45f) / attackAnimSpeed, empowered: false);
         yield return new WaitForSeconds(attackHitDelay / attackAnimSpeed);
 
         // 4. 타격 순간
-        int damage = BattleDamage.Outgoing(m_unitPlayer, 1f, DamageSource.Attack);
-        yield return StartCoroutine(HitEnemy(damage, strong: false));
+        int damage = BattleDamage.Outgoing(m_unitPlayer, 1f, DamageSource.Attack, out bool flowCrit);
+        yield return StartCoroutine(HitEnemy(damage, strong: false, isCritical: flowCrit));
+        if (BattleManager.Instance?.IsVictoryTriggered == true)
+        {
+            if (anim != null) anim.speed = prevSpeed;
+            yield break;
+        }
 
         // 5. 자세를 거두며 복귀 (모션의 끝부분과 돌아가는 움직임이 겹치게 해서 멈춤 없이)
         yield return new WaitForSeconds(attackRecoverTime / attackAnimSpeed * 0.6f);
@@ -462,6 +747,8 @@ public class PlayerBattleController : MonoBehaviour
         float approachReach = stopDistance ?? attackReach;
         if (toEnemy.magnitude > approachReach)
         {
+            if (m_unitPlayer.PlayerData?.twinEnergyBolts != true)
+                BattleSwordFx.DashBurst(p);
             if (dashAnimator != null && dashAnimator.HasState(0, DavidSkillDashState))
                 dashAnimator.CrossFadeInFixedTime(DavidSkillDashState, SkillBlendTime, 0, 0f);
 
@@ -475,13 +762,14 @@ public class PlayerBattleController : MonoBehaviour
     /// 타격 순간: 계산한 피해 + 흔들림 + 몬스터 밀림 + 히트스톱.
     /// strong이면(스킬 2) 맞은 자리에서 공간 뒤틀림 고리가 터지고 흔들림·히트스톱이 커집니다.
     /// </summary>
-    private IEnumerator HitEnemy(int damage, bool strong, bool lightImpact = false)
+    private IEnumerator HitEnemy(int damage, bool strong, bool lightImpact = false, int comboIndex = 0, bool empowered = false, bool crimsonAccent = false, bool isCritical = false)
     {
         if (m_unitEnemy == null || m_unitEnemy.currentHP <= 0) yield break;
 
         Transform enemy = m_unitEnemy.transform;
 
-        m_unitEnemy.TakeDamage(damage);
+        m_unitEnemy.TakeDamage(damage, ignoreDefense: false, isCritical: isCritical);
+        BattleSwordFx.SlashImpact(transform.position, enemy.position, comboIndex, strong, empowered, crimsonAccent);
         if (BattleCameraManager.Instance != null) BattleCameraManager.Instance.Shake(strong ? 0.25f : 0.12f, strong ? 0.4f : 0.25f);
 
         Vector3 push = enemy.position - transform.position;
@@ -495,6 +783,9 @@ public class PlayerBattleController : MonoBehaviour
             SpaceWarpEffect.Ripple(Camera.main, hitPoint, 0.15f, 0.5f);
             DistortionWave.Play(hitPoint, DistortionWave.Facing.Camera, maxRadius: 4f, duration: 0.5f, strength: 0.09f, ringWidth: 0.14f);
         }
+
+        if (BattleManager.Instance?.IsVictoryTriggered == true)
+            yield break; // 막타 직후에는 히트스톱 급정지 대신 BattleManager의 서서히 멈추는 연출로 바로 넘깁니다.
 
         Time.timeScale = 0.05f;
         float hitStop = attackHitStop;
@@ -562,6 +853,7 @@ public class PlayerBattleController : MonoBehaviour
     private void DisableButtonsAndHideUI()
     {
         m_freeAim?.ForceCancel();
+        ClearTargetSelectionState();
         isMyTurn = false;
         if (BattleUIManager.Instance != null) BattleUIManager.Instance.ClosePlayerCommands();
     }
@@ -570,6 +862,7 @@ public class PlayerBattleController : MonoBehaviour
     private void EndTurn()
     {
         m_freeAim?.ForceCancel();
+        ClearTargetSelectionState();
         isMyTurn = false;
         System.Action callback = turnFinishedCallback;
         turnFinishedCallback = null;
@@ -584,7 +877,8 @@ public class PlayerBattleController : MonoBehaviour
     private void OnFreeAimAllEnemiesDefeated()
     {
         DisableButtonsAndHideUI();
-        if (BattleCameraManager.Instance != null) BattleCameraManager.Instance.ResetToMainView();
+        if (BattleManager.Instance?.IsVictoryTriggered != true && BattleCameraManager.Instance != null)
+            BattleCameraManager.Instance.ResetToMainView();
         EndTurn();
     }
 
@@ -595,10 +889,23 @@ public class PlayerBattleController : MonoBehaviour
     {
         if (isMyTurn)
         {
+            var itemMenu = BattleUIManager.Instance != null ? BattleUIManager.Instance.ItemMenu : null;
+            if (itemMenu != null && itemMenu.IsOpen)
+            {
+                if (Keyboard.current != null) itemMenu.ReadInput(Keyboard.current);
+                return;
+            }
+
             var menu = BattleUIManager.Instance != null ? BattleUIManager.Instance.SkillMenu : null;
             if (menu != null && menu.IsOpen)
             {
                 if (Keyboard.current != null) menu.ReadInput(Keyboard.current);
+                return;
+            }
+
+            if (m_pendingKind != PendingActionKind.None)
+            {
+                TickTargetSelection();
                 return;
             }
 
@@ -636,6 +943,7 @@ public class PlayerBattleController : MonoBehaviour
             if (Keyboard.current == null) return;
             if (Keyboard.current.eKey.wasPressedThisFrame) OnSkillCommand();
             else if (Keyboard.current.fKey.wasPressedThisFrame) OnAttackCommand();
+            else if (Keyboard.current.qKey.wasPressedThisFrame) OnItemCommand();
         }
         else if (isDefendingMode)
         {
@@ -739,5 +1047,312 @@ public class PlayerBattleController : MonoBehaviour
             return EnemyBattleController.QTEResult.Dodged;
         }
         return EnemyBattleController.QTEResult.None;
+    }
+
+    // ==========================================
+    // [3] 3D 전장 대상 선택 (공격 · 스킬 · 아이템 공용)
+    // ==========================================
+    private void BeginTargetSelection(
+        PendingActionKind kind, string actionSummary, Color accent,
+        bool allySide, int preferredIndex, BattleSkill skill, BattleItemType itemType)
+    {
+        m_pendingKind = kind;
+        m_pendingSkill = skill;
+        m_pendingItem = itemType;
+        m_pendingAllyTarget = allySide;
+        m_pendingAccent = accent;
+        m_targetOpenedFrame = Time.frameCount;
+        m_targetIndex = Mathf.Clamp(preferredIndex, 0, Mathf.Max(0, m_targetCandidates.Count - 1));
+
+        BattleUIManager.Instance?.ShowPlayerActionUI(false);
+        UnitController current = m_targetCandidates[m_targetIndex];
+        BattleUIManager.Instance?.ShowTargetPrompt(
+            actionSummary, current, m_targetCandidates.Count, accent,
+            ConfirmTargetSelection, CancelTargetSelection);
+        ApplyTargetSelectionVisuals(current);
+    }
+
+    private void TickTargetSelection()
+    {
+        if (Time.frameCount == m_targetOpenedFrame || m_targetCandidates.Count == 0) return;
+
+        Keyboard kb = Keyboard.current;
+        Mouse mouse = Mouse.current;
+
+        if ((kb != null && kb.escapeKey.wasPressedThisFrame) ||
+            (mouse != null && mouse.rightButton.wasPressedThisFrame))
+        {
+            CancelTargetSelection();
+            return;
+        }
+
+        if (kb != null)
+        {
+            if (kb.fKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame ||
+                kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)
+            {
+                ConfirmTargetSelection();
+                return;
+            }
+
+            if (m_targetCandidates.Count > 1)
+            {
+                if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
+                    SetSelectedTargetIndex((m_targetIndex - 1 + m_targetCandidates.Count) % m_targetCandidates.Count);
+                else if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame)
+                    SetSelectedTargetIndex((m_targetIndex + 1) % m_targetCandidates.Count);
+                else if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame)
+                    TrySetTargetIndex(0);
+                else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame)
+                    TrySetTargetIndex(1);
+                else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame)
+                    TrySetTargetIndex(2);
+            }
+        }
+
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+        {
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+            UnitController clicked = TryPickUnitUnderCursor(mouse);
+            int idx = clicked != null ? m_targetCandidates.IndexOf(clicked) : -1;
+            if (idx >= 0)
+            {
+                if (idx == m_targetIndex) ConfirmTargetSelection();
+                else SetSelectedTargetIndex(idx);
+            }
+        }
+    }
+
+    private void TrySetTargetIndex(int index)
+    {
+        if (index >= 0 && index < m_targetCandidates.Count)
+            SetSelectedTargetIndex(index);
+    }
+
+    private void SetSelectedTargetIndex(int index)
+    {
+        if (index < 0 || index >= m_targetCandidates.Count) return;
+        m_targetIndex = index;
+        UnitController current = m_targetCandidates[m_targetIndex];
+        BattleUIManager.Instance?.UpdateTargetPromptTarget(current, m_targetCandidates.Count, m_pendingAccent);
+        ApplyTargetSelectionVisuals(current);
+    }
+
+    private void ApplyTargetSelectionVisuals(UnitController target)
+    {
+        if (target == null) return;
+        BattleMagicFx.ShowTargetIndicator(target, m_pendingAccent);
+
+        if (m_pendingAllyTarget)
+        {
+            if (BattleCameraManager.Instance != null)
+            {
+                Transform enemyRef = m_unitEnemy != null ? m_unitEnemy.transform : transform;
+                BattleCameraManager.Instance.ShowShot(BattleCameraManager.Shot.AllyTarget, target.transform, enemyRef);
+            }
+        }
+        else
+        {
+            m_unitEnemy = target;
+            if (BattleManager.Instance != null) BattleManager.Instance.CurrentTarget = target;
+            BattleUIManager.Instance?.TrackEnemy(target);
+            if (BattleCameraManager.Instance != null)
+                BattleCameraManager.Instance.ShowShot(BattleCameraManager.Shot.EnemyTarget, m_unitPlayer.transform, target.transform);
+        }
+    }
+
+    private void ConfirmTargetSelection()
+    {
+        if (!isMyTurn || m_pendingKind == PendingActionKind.None || m_targetCandidates.Count == 0) return;
+
+        PendingActionKind kind = m_pendingKind;
+        BattleSkill skill = m_pendingSkill;
+        BattleItemType item = m_pendingItem;
+        UnitController target = m_targetCandidates[Mathf.Clamp(m_targetIndex, 0, m_targetCandidates.Count - 1)];
+
+        ClearTargetSelectionState();
+        BattleUIManager.Instance?.HideTargetPrompt();
+
+        if (target == null)
+        {
+            OnSubMenuCancelled();
+            return;
+        }
+
+        switch (kind)
+        {
+            case PendingActionKind.Attack:
+                m_unitEnemy = target;
+                DisableButtonsAndHideUI();
+                BattleCameraManager.Instance?.ShowShot(BattleCameraManager.Shot.TwoShot, m_unitPlayer.transform, target.transform);
+                StartCoroutine(AttackRoutine());
+                break;
+
+            case PendingActionKind.Skill:
+                if (skill == null) { OnSubMenuCancelled(); return; }
+                if (skill.delivery == BattleSkillDelivery.AllyHeal)
+                {
+                    StartAllyHealSkill(skill, target);
+                    return;
+                }
+                if (!m_unitPlayer.ConsumeAP(skill.apCost)) { OnSubMenuCancelled(); return; }
+                DisableButtonsAndHideUI();
+                if (skill.delivery == BattleSkillDelivery.SelfBuff)
+                {
+                    Transform refEnemy = m_unitEnemy != null ? m_unitEnemy.transform : transform;
+                    BattleCameraManager.Instance?.ShowShot(BattleCameraManager.Shot.SkillSelection, m_unitPlayer.transform, refEnemy);
+                }
+                else
+                {
+                    m_unitEnemy = target;
+                    BattleCameraManager.Instance?.ShowShot(BattleCameraManager.Shot.TwoShot, m_unitPlayer.transform, target.transform);
+                }
+                StartCoroutine(SkillRoutine(skill));
+                break;
+
+            case PendingActionKind.Item:
+                UseBattleItem(item, target);
+                break;
+        }
+    }
+
+    private void CancelTargetSelection()
+    {
+        if (!isMyTurn || m_pendingKind == PendingActionKind.None) return;
+
+        PendingActionKind previousKind = m_pendingKind;
+        ClearTargetSelectionState();
+        BattleUIManager.Instance?.HideTargetPrompt();
+
+        if (previousKind == PendingActionKind.Skill)
+            OnSkillCommand();
+        else if (previousKind == PendingActionKind.Item)
+            OnItemCommand();
+        else
+            OnSubMenuCancelled();
+    }
+
+    private void ClearTargetSelectionState()
+    {
+        m_pendingKind = PendingActionKind.None;
+        m_pendingSkill = null;
+        m_targetCandidates.Clear();
+        BattleMagicFx.HideTargetIndicator();
+    }
+
+    private void CollectEnemyCandidates()
+    {
+        m_targetCandidates.Clear();
+        var enemies = BattleManager.Instance != null ? BattleManager.Instance.EnemyUnits : null;
+        if (enemies != null)
+        {
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                if (enemies[i] != null && enemies[i].currentHP > 0)
+                    m_targetCandidates.Add(enemies[i]);
+            }
+        }
+        if (m_targetCandidates.Count == 0 && m_unitEnemy != null && m_unitEnemy.currentHP > 0)
+            m_targetCandidates.Add(m_unitEnemy);
+    }
+
+    private void CollectAllyCandidates(bool needDead)
+    {
+        m_targetCandidates.Clear();
+        var party = BattleManager.Instance != null ? BattleManager.Instance.PlayerUnits : null;
+        if (party == null) return;
+        for (int i = 0; i < party.Count; i++)
+        {
+            UnitController ally = party[i];
+            if (ally != null && needDead == (ally.currentHP <= 0))
+                m_targetCandidates.Add(ally);
+        }
+    }
+
+    private int FindPreferredItemTargetIndex(BattleItemType itemType)
+    {
+        if (itemType == BattleItemType.HealPotion) return FindLowestHpAllyIndex();
+        if (itemType == BattleItemType.ManaPotion)
+        {
+            int best = 0;
+            float bestRatio = float.MaxValue;
+            for (int i = 0; i < m_targetCandidates.Count; i++)
+            {
+                UnitController u = m_targetCandidates[i];
+                float ratio = u.maxAP > 0 ? (float)u.currentAP / u.maxAP : 1f;
+                if (ratio < bestRatio) { bestRatio = ratio; best = i; }
+            }
+            return best;
+        }
+        return 0;
+    }
+
+    private int FindLowestHpAllyIndex()
+    {
+        int best = 0;
+        float bestRatio = float.MaxValue;
+        for (int i = 0; i < m_targetCandidates.Count; i++)
+        {
+            UnitController u = m_targetCandidates[i];
+            float ratio = u.maxHP > 0 ? (float)u.currentHP / u.maxHP : 1f;
+            if (ratio < bestRatio) { bestRatio = ratio; best = i; }
+        }
+        return best;
+    }
+
+    private static Color GetSkillTargetColor(BattleSkill skill)
+    {
+        if (skill == null) return Color.white;
+        if (skill.shockedDamageMultiplier > 0f || skill.delivery == BattleSkillDelivery.Lightning)
+            return new Color(0.40f, 0.78f, 1.00f, 1f);
+        if (skill.delivery == BattleSkillDelivery.Fireball || skill.delivery == BattleSkillDelivery.SelfBuff)
+            return new Color(1.00f, 0.56f, 0.22f, 1f);
+        if (skill.delivery == BattleSkillDelivery.AllyHeal)
+            return new Color(0.38f, 0.90f, 0.64f, 1f);
+        if (skill.delivery == BattleSkillDelivery.EarthFury)
+            return new Color(0.92f, 0.76f, 0.36f, 1f);
+        return new Color(0.91f, 0.30f, 0.38f, 1f);
+    }
+
+    private UnitController TryPickUnitUnderCursor(Mouse mouse)
+    {
+        Camera cam = Camera.main;
+        if (cam == null) return null;
+
+        Ray ray = cam.ScreenPointToRay(mouse.position.ReadValue());
+        int hitCount = Physics.RaycastNonAlloc(ray, m_targetPickHits, 100f);
+        float bestColliderDist = float.MaxValue;
+        UnitController colliderUnit = null;
+        for (int i = 0; i < hitCount; i++)
+        {
+            Collider col = m_targetPickHits[i].collider;
+            if (col == null) continue;
+            UnitController uc = col.GetComponentInParent<UnitController>();
+            if (uc != null && m_targetCandidates.Contains(uc) && m_targetPickHits[i].distance < bestColliderDist)
+            {
+                bestColliderDist = m_targetPickHits[i].distance;
+                colliderUnit = uc;
+            }
+        }
+        if (colliderUnit != null) return colliderUnit;
+
+        // 콜라이더가 없는 캐릭터 모델용 거리 기반 보조 판정
+        float bestRayDist = 0.85f;
+        UnitController best = null;
+        for (int i = 0; i < m_targetCandidates.Count; i++)
+        {
+            UnitController u = m_targetCandidates[i];
+            if (u == null) continue;
+            Vector3 center = u.transform.position + Vector3.up * 0.95f;
+            float along = Vector3.Dot(center - ray.origin, ray.direction);
+            if (along < 0f) continue;
+            float dist = Vector3.Distance(center, ray.origin + ray.direction * along);
+            if (dist < bestRayDist)
+            {
+                bestRayDist = dist;
+                best = u;
+            }
+        }
+        return best;
     }
 }

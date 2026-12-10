@@ -333,6 +333,31 @@ public class PlayerMoveController : MonoBehaviour
     // ==========================================
     // [5] 충돌
     // ==========================================
+    private readonly Collider[] m_enemyOverlapHits = new Collider[8];
+
+    private void FixedUpdate()
+    {
+        // OnControllerColliderHit은 플레이어가 Move()로 밀고 들어갈 때만 호출되므로,
+        // 가만히 서 있는 상태에서 몬스터가 와서 부딪히는 경우도 캡슐 겹침으로 함께 감지합니다.
+        if (m_battleRequested || m_cc == null || GameManager.Instance == null) return;
+
+        Vector3 scale = transform.lossyScale;
+        float rScale = Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+        float hScale = Mathf.Abs(scale.y);
+        float radius = m_cc.radius * rScale + 0.08f;
+        float halfSpan = Mathf.Max(0f, m_cc.height * hScale * 0.5f - m_cc.radius * rScale);
+        Vector3 center = transform.TransformPoint(m_cc.center);
+        Vector3 up = Vector3.up * halfSpan;
+
+        int count = Physics.OverlapCapsuleNonAlloc(center + up, center - up, radius,
+            m_enemyOverlapHits, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            Collider col = m_enemyOverlapHits[i];
+            if (col != null && TryTriggerEnemyBattle(col)) break;
+        }
+    }
+
     private void OnControllerColliderHit(ControllerColliderHit hit)
     {
         // 걸을 수 있는 경사의 바닥이면 법선을 기록합니다. (경사면 밀착용)
@@ -343,14 +368,21 @@ public class PlayerMoveController : MonoBehaviour
         }
 
         // Enemy와 부딪히면 전투 시작 (한 번만 요청)
-        if (m_battleRequested || !hit.collider.CompareTag("Enemy")) return;
-        if (GameManager.Instance == null) return;
+        TryTriggerEnemyBattle(hit.collider);
+    }
 
-        if (!hit.collider.TryGetComponent(out EnemyController enemy))
-            enemy = hit.collider.GetComponentInParent<EnemyController>();
+    private bool TryTriggerEnemyBattle(Collider col)
+    {
+        if (m_battleRequested || col == null || !col.CompareTag("Enemy")) return false;
+        if (GameManager.Instance == null) return false;
+
+        if (!col.TryGetComponent(out EnemyController enemy))
+            enemy = col.GetComponentInParent<EnemyController>();
 
         // 몸으로 부딪힌 경우는 일반 전투 (선제공격 아님). 이 자리로 돌아오고, 이기면 이 몬스터는 사라집니다.
-        if (enemy != null && enemy.m_eData != null)
+        if (enemy != null && enemy.isActiveAndEnabled && enemy.m_eData != null)
             m_battleRequested = GameManager.Instance.StartBattleTransition(enemy, transform, false);
+
+        return m_battleRequested;
     }
 }

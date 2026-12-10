@@ -1,6 +1,4 @@
-using DG.Tweening;
 using UnityEngine;
-using UnityEngine.Rendering;
 
 /// <summary>
 /// 적 턴 방어 입력(회피 Q / 패링 E)에 맞춰 캐릭터의 절차적 방어 애니메이션과 위치 연출을 재생합니다.
@@ -58,8 +56,7 @@ public sealed class BattleDefenseMotion : MonoBehaviour
     private Vector3 m_attackDir; // 나 → 적 수평 방향
     private float m_dodgeSideSign = 1f;
 
-    private GameObject m_wardRing;
-    private static Material s_wardMaterial;
+    private MagicBarrierFx.BarrierInstance m_barrier;
 
     private bool IsCaster => m_unit.PlayerData != null && m_unit.PlayerData.twinEnergyBolts;
 
@@ -352,26 +349,26 @@ public sealed class BattleDefenseMotion : MonoBehaviour
         }
         else
         {
-            // 데이비드: 상체를 단단히 비틀어 검을 가슴 앞 대각선으로 올려 막고, 성공 시 오른쪽 바깥으로 칼을 쳐냄
+            // 데이비드: 상체를 간결하게 비틀어 검으로 받아내고, 성공 시 짧고 단단하게 흘려냄
             if (m_chest != null)
             {
-                float yaw = Mathf.Lerp(-22f, 16f, deflectSwing);
-                float pitch = Mathf.Lerp(9f, -5f, deflectSwing);
+                float yaw = Mathf.Lerp(-14f, 10f, deflectSwing);
+                float pitch = Mathf.Lerp(6f, -3f, deflectSwing);
                 Quaternion chestRot = Quaternion.AngleAxis(yaw * weight, Vector3.up)
                     * Quaternion.AngleAxis(pitch * weight, right);
                 m_chest.rotation = chestRot * m_chest.rotation;
             }
 
-            // 오른팔(검): 가드 시 왼쪽 가슴 앞쪽 상단 → 튕겨낼 때 오른쪽 바깥쪽으로 크게 쳐냄
-            Vector3 guardHandGoal = transform.position + Vector3.up * 1.42f + fwd * 0.45f - right * 0.10f;
-            Vector3 deflectHandGoal = transform.position + Vector3.up * 1.38f + fwd * 0.48f + right * 0.58f;
+            // 오른팔(검): 과하게 팔을 휘두르지 않고 가슴 앞~우측으로 절제되게 쳐냄
+            Vector3 guardHandGoal = transform.position + Vector3.up * 1.38f + fwd * 0.44f - right * 0.06f;
+            Vector3 deflectHandGoal = transform.position + Vector3.up * 1.34f + fwd * 0.45f + right * 0.34f;
             Vector3 rGoal = Vector3.Lerp(guardHandGoal, deflectHandGoal, deflectSwing);
-            AimArmChain(m_rightUpperArm, m_rightLowerArm, m_rightHand, rGoal, 0.92f * weight);
+            AimArmChain(m_rightUpperArm, m_rightLowerArm, m_rightHand, rGoal, 0.85f * weight);
 
-            // 왼팔: 가드 시 칼등을 받치듯 앞으로 → 튕겨낼 때 뒤로 빼며 반동 균형
-            Vector3 lGuard = transform.position + Vector3.up * 1.24f + fwd * 0.34f - right * 0.24f;
-            Vector3 lDeflect = transform.position + Vector3.up * 1.16f - fwd * 0.08f - right * 0.46f;
-            AimArmChain(m_leftUpperArm, m_leftLowerArm, m_leftHand, Vector3.Lerp(lGuard, lDeflect, deflectSwing), 0.72f * weight);
+            // 왼팔: 가드 시 중심 보조 → 튕겨낼 때 과도한 뒤젖힘 없이 균형 유지
+            Vector3 lGuard = transform.position + Vector3.up * 1.24f + fwd * 0.32f - right * 0.20f;
+            Vector3 lDeflect = transform.position + Vector3.up * 1.18f + fwd * 0.06f - right * 0.28f;
+            AimArmChain(m_leftUpperArm, m_leftLowerArm, m_leftHand, Vector3.Lerp(lGuard, lDeflect, deflectSwing), 0.62f * weight);
         }
     }
 
@@ -400,78 +397,27 @@ public sealed class BattleDefenseMotion : MonoBehaviour
     }
 
     // ==========================================
-    // [4] 테레스 마법 방벽 링 연출 (피부 착색 라이트 없음)
+    // [4] 테레스 고해상도 마법 방벽 연출 (입체 육각 돔 + 회전 아케인 마법진)
     // ==========================================
     private void SpawnWardRing(bool bright)
     {
         ClearWardRing();
-        if (!EnsureWardMaterial()) return;
-
-        var go = new GameObject("ParryWardRing");
-        var line = go.AddComponent<LineRenderer>();
-        line.sharedMaterial = s_wardMaterial;
-        line.useWorldSpace = false;
-        line.loop = true;
-        line.shadowCastingMode = ShadowCastingMode.Off;
-        line.receiveShadows = false;
-        line.positionCount = 24;
-        line.startWidth = line.endWidth = bright ? 0.048f : 0.026f;
-
-        float radius = bright ? 0.56f : 0.42f;
-        for (int i = 0; i < line.positionCount; i++)
-        {
-            float a = i * Mathf.PI * 2f / line.positionCount;
-            line.SetPosition(i, new Vector3(Mathf.Cos(a) * radius, Mathf.Sin(a) * radius, 0f));
-        }
-
-        Color col = bright ? new Color(0.75f, 0.95f, 1f, 0.95f) : new Color(0.55f, 0.85f, 1f, 0.55f);
-        line.startColor = line.endColor = col;
-
-        m_wardRing = go;
-        UpdateWardRingTransform(1f);
-
-        if (bright)
-        {
-            go.transform.localScale = Vector3.one * 0.7f;
-            go.transform.DOScale(Vector3.one * 1.45f, 0.26f).SetEase(Ease.OutQuad).SetUpdate(true).SetLink(go);
-            DOVirtual.Float(0.95f, 0f, 0.28f, a =>
-            {
-                if (line == null) return;
-                col.a = a;
-                line.startColor = line.endColor = col;
-            }).SetEase(Ease.InQuad).SetUpdate(true).SetLink(go);
-        }
+        Vector3 pos = GetBarrierPosition();
+        m_barrier = MagicBarrierFx.Spawn(pos, m_attackDir, bright);
     }
 
     private void UpdateWardRingTransform(float weight)
     {
-        if (m_wardRing == null) return;
-        Vector3 pos = transform.position + Vector3.up * 1.32f + m_attackDir * 0.62f;
-        m_wardRing.transform.position = pos;
-        if (m_attackDir.sqrMagnitude > 0.001f)
-            m_wardRing.transform.rotation = Quaternion.LookRotation(m_attackDir, Vector3.up);
-        if (m_state == MotionState.ParryGuard)
-            m_wardRing.transform.localScale = Vector3.one * Mathf.Lerp(0.5f, 1f, weight);
+        MagicBarrierFx.UpdatePose(m_barrier, GetBarrierPosition(), m_attackDir, weight);
     }
 
     private void ClearWardRing()
     {
-        if (m_wardRing != null)
-        {
-            Destroy(m_wardRing);
-            m_wardRing = null;
-        }
+        MagicBarrierFx.Clear(m_barrier);
+        m_barrier = null;
     }
 
-    private static bool EnsureWardMaterial()
-    {
-        if (s_wardMaterial != null) return true;
-        Shader shader = Resources.Load<Shader>("Shaders/AdditiveFx");
-        if (shader == null || !shader.isSupported) return false;
-        s_wardMaterial = new Material(shader) { name = "ParryWard Additive (runtime)" };
-        s_wardMaterial.SetFloat("_Intensity", 1.8f);
-        return true;
-    }
+    private Vector3 GetBarrierPosition() => transform.position + Vector3.up * 1.32f + m_attackDir * 0.62f;
 
     // ==========================================
     // [5] 내부 유틸

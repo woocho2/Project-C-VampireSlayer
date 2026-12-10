@@ -15,7 +15,7 @@ MonoBehaviour:
   playerName: Teres
   playerPrefab: {fileID: 108838498569391885, guid: 219fde7b9e3661541ae1861988f9ffa8, type: 3}
   fieldPlayerPrefab: {fileID: 108838498569391885, guid: 8e7eb62bac6d76645bfe7aa22025db05, type: 3}
-  playerturnSprite: {fileID: 21300000, guid: 55495fa9a9bf8374c989e41acbeb31e1, type: 3}
+  playerturnSprite: {fileID: 21300000, guid: acceab46c7c76ad40927913981b91b8d, type: 2}
   facePortrait: {fileID: 21300000, guid: acceab46c7c76ad40927913981b91b8d, type: 2}
   previewAnimator: {fileID: 9100000, guid: c200e8676a2e5774589a9bbff2fe1547, type: 2}
   skillSelectionYawOffset: 60
@@ -27,11 +27,19 @@ MonoBehaviour:
   power: 16
   defense: 5
   baseSpeed: 220
-  healthPerLevel: 5
-  attackGrowthInterval: 2
-  attackGrowthAmount: 1.5
-  defenseGrowthInterval: 2
-  defenseGrowthAmount: 1.5
+  baseVitality: 1
+  basePower: 4
+  baseDefense: 1
+  baseLuck: 4
+  vitalityWeight: 0.85
+  powerWeight: 1.25
+  defenseWeight: 0.8
+  luckWeight: 1.2
+  healthPerLevel: 0
+  attackGrowthInterval: 1
+  attackGrowthAmount: 0
+  defenseGrowthInterval: 1
+  defenseGrowthAmount: 0
   twinEnergyBolts: 1
   freeAimStyle: 1
   freeAimApCost: 1
@@ -44,7 +52,7 @@ MonoBehaviour:
   - displayName: "\uD654\uC5FC\uAD6C"
     apCost: 2
     requiredLevel: 1
-    damageMultiplier: 2
+    damageMultiplier: 1.6
     timingPattern:
     - secondsPerTurn: 1.19
       startDegrees: 78
@@ -74,10 +82,30 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
     strongHit: 0
+    perfectDamageMultiplier: 1
+    shockedDamageMultiplier: 0
+    perfectApGain: 0
+    baseBurnTurns: 3
+    perfectBurnTurns: 5
+    burnDamageRatio: 0.1
+    baseShockTurns: 3
+    applyBleedOnPerfect: 0
+    bleedTurns: 3
+    bleedDefenseReduction: 0
+    bleedMaxHpDamageRatio: 0.02
+    powerBuffRatio: 0
+    powerBuffTurns: 0
+    perfectPowerBuffRatio: 0
+    perfectPowerBuffTurns: 0
+    healTurns: 0
+    healMaxHpRatio: 0
+    perfectHealMaxHpRatio: 0
+    applyConfusionOnPerfect: 0
+    confusionTurns: 3
   - displayName: "\uB099\uB8B0"
-    apCost: 5
+    apCost: 6
     requiredLevel: 2
-    damageMultiplier: 3.5
+    damageMultiplier: 7.5
     timingPattern:
     - secondsPerTurn: 1.02
       startDegrees: 202
@@ -110,6 +138,134 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
     strongHit: 1
+    perfectDamageMultiplier: 2
+    shockedDamageMultiplier: 0
+    perfectApGain: 0
+    baseBurnTurns: 3
+    perfectBurnTurns: 0
+    burnDamageRatio: 0.1
+    baseShockTurns: 3
+    applyBleedOnPerfect: 0
+    bleedTurns: 3
+    bleedDefenseReduction: 0
+    bleedMaxHpDamageRatio: 0.02
+    powerBuffRatio: 0
+    powerBuffTurns: 0
+    perfectPowerBuffRatio: 0
+    perfectPowerBuffTurns: 0
+    healTurns: 0
+    healMaxHpRatio: 0
+    perfectHealMaxHpRatio: 0
+    applyConfusionOnPerfect: 0
+    confusionTurns: 3
+  - displayName: "\uCE58\uC720\uC758 \uBC14\uB78C"
+    apCost: 4
+    requiredLevel: 2
+    damageMultiplier: 0
+    timingPattern:
+    - secondsPerTurn: 1.12
+      startDegrees: 95
+      sweepDegrees: 70
+      counterclockwise: 0
+    - secondsPerTurn: 0.96
+      startDegrees: 215
+      sweepDegrees: 64
+      counterclockwise: 1
+    delivery: 4
+    clip: {fileID: 0}
+    animatorState: 
+    hitPoint: 0.5
+    comboHitPoints: []
+    animSpeed: 1.2
+    advanceOverClip:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    yawOverClip:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    strongHit: 0
+    perfectDamageMultiplier: 1
+    shockedDamageMultiplier: 0
+    perfectApGain: 0
+    baseBurnTurns: 3
+    perfectBurnTurns: 0
+    burnDamageRatio: 0.1
+    baseShockTurns: 3
+    applyBleedOnPerfect: 0
+    bleedTurns: 3
+    bleedDefenseReduction: 0
+    bleedMaxHpDamageRatio: 0.02
+    powerBuffRatio: 0
+    powerBuffTurns: 0
+    perfectPowerBuffRatio: 0
+    perfectPowerBuffTurns: 0
+    healTurns: 3
+    healMaxHpRatio: 0.1
+    perfectHealMaxHpRatio: 0.25
+    applyConfusionOnPerfect: 0
+    confusionTurns: 3
+  - displayName: "\uB300\uC9C0\uC758 \uBD84\uB178"
+    apCost: 10
+    requiredLevel: 5
+    damageMultiplier: 15
+    timingPattern:
+    - secondsPerTurn: 1.00
+      startDegrees: 140
+      sweepDegrees: 60
+      counterclockwise: 0
+    - secondsPerTurn: 0.88
+      startDegrees: 260
+      sweepDegrees: 56
+      counterclockwise: 1
+    - secondsPerTurn: 0.80
+      startDegrees: 42
+      sweepDegrees: 52
+      counterclockwise: 0
+    delivery: 5
+    clip: {fileID: -203655887218126122, guid: b8db57779e71e0a48930efb4f8bcaff8, type: 3}
+    animatorState: 
+    hitPoint: 0.5
+    comboHitPoints: []
+    animSpeed: 1.15
+    advanceOverClip:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    yawOverClip:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    strongHit: 1
+    perfectDamageMultiplier: 1
+    shockedDamageMultiplier: 0
+    perfectApGain: 0
+    baseBurnTurns: 3
+    perfectBurnTurns: 0
+    burnDamageRatio: 0.1
+    baseShockTurns: 3
+    applyBleedOnPerfect: 0
+    bleedTurns: 3
+    bleedDefenseReduction: 0
+    bleedMaxHpDamageRatio: 0.02
+    powerBuffRatio: 0
+    powerBuffTurns: 0
+    perfectPowerBuffRatio: 0
+    perfectPowerBuffTurns: 0
+    healTurns: 0
+    healMaxHpRatio: 0
+    perfectHealMaxHpRatio: 0
+    applyConfusionOnPerfect: 1
+    confusionTurns: 3
   walkSpeed: 4
   runSpeed: 10
   jumpHeight: 1.5

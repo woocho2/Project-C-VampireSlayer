@@ -10,10 +10,10 @@ Sprite:
   m_Name: Teres Face
   m_Rect:
     serializedVersion: 2
-    x: 250
-    y: 572
-    width: 740
-    height: 740
+    x: 276
+    y: 878
+    width: 304
+    height: 304
   m_Offset: {x: 0, y: 0}
   m_Border: {x: 0, y: 0, z: 0, w: 0}
   m_PixelsToUnits: 100
@@ -102,7 +102,7 @@ Sprite:
         format: 0
         dimension: 0
       m_DataSize: 80
-      _typelessdata: cdcc6cc0cdcc6c4000000000cdcc6c40cdcc6c4000000000cdcc6cc0cdcc6cc000000000cdcc6c40cdcc6cc0000000000000000000000000000000000000000000000000000000000000000000000000
+      _typelessdata: 5c8fc2bf5c8fc23f000000005c8fc23f5c8fc23f000000005c8fc2bf5c8fc2bf000000005c8fc23f5c8fc2bf000000000000000000000000000000000000000000000000000000000000000000000000
     m_Bindpose: []
     m_BlendShapes:
       vertices: []
@@ -111,14 +111,14 @@ Sprite:
       fullWeights: []
     textureRect:
       serializedVersion: 2
-      x: 250
-      y: 572
-      width: 740
-      height: 740
+      x: 276
+      y: 878
+      width: 304
+      height: 304
     textureRectOffset: {x: 0, y: 0}
     atlasRectOffset: {x: -1, y: -1}
     settingsRaw: 3072
-    uvTransform: {x: 100, y: 620, z: 100, w: 942}
+    uvTransform: {x: 100, y: 428, z: 100, w: 1030}
     downscaleMultiplier: 1
   m_AtlasRD:
     serializedVersion: 4
@@ -198,7 +198,7 @@ Sprite:
         format: 0
         dimension: 0
       m_DataSize: 80
-      _typelessdata: cdcc6cc0cdcc6c4000000000cdcc6c40cdcc6c4000000000cdcc6cc0cdcc6cc000000000cdcc6c40cdcc6cc0000000000000000000000000000000000000000000000000000000000000000000000000
+      _typelessdata: 5c8fc2bf5c8fc23f000000005c8fc23f5c8fc23f000000005c8fc2bf5c8fc2bf000000005c8fc23f5c8fc2bf000000000000000000000000000000000000000000000000000000000000000000000000
     m_Bindpose: []
     m_BlendShapes:
       vertices: []
@@ -207,14 +207,14 @@ Sprite:
       fullWeights: []
     textureRect:
       serializedVersion: 2
-      x: 250
-      y: 572
-      width: 740
-      height: 740
+      x: 276
+      y: 878
+      width: 304
+      height: 304
     textureRectOffset: {x: 0, y: 0}
     atlasRectOffset: {x: -1, y: -1}
     settingsRaw: 3072
-    uvTransform: {x: 100, y: 620, z: 100, w: 942}
+    uvTransform: {x: 100, y: 428, z: 100, w: 1030}
     downscaleMultiplier: 1
   m_PhysicsShape: []
   m_Bones: []

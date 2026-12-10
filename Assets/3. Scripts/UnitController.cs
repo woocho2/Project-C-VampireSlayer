@@ -1,5 +1,17 @@
 using UnityEngine;
 
+public enum BattlePopupKind
+{
+    Damage = 0,
+    Critical = 1,
+    Burn = 2,
+    Bleed = 3,
+    Heal = 4,
+    Mana = 5,
+    Parry = 6,
+    Dodge = 7
+}
+
 /// <summary>
 /// 전투 씬의 유닛 한 칸 (아군/적 스테이션에 붙어 있음).
 /// 데이터(PlayerDataSO / EnemyDataSO)로 셋업되면 스탯을 복사하고, 스테이션 아래에 모델을 생성합니다.
@@ -15,6 +27,7 @@ public class UnitController : MonoBehaviour
     public int maxAP;
     public int currentAP;
     public float power;
+    [Range(0f, 1f)] public float critChance;
     public bool isPlayer;
 
     [Header("위치")]
@@ -35,11 +48,58 @@ public class UnitController : MonoBehaviour
 
     /// <summary>HP가 바뀔 때마다 호출됩니다. (적 HP 바 등 UI가 구독)</summary>
     public event System.Action<UnitController> HealthChanged;
+    /// <summary>버프·디버프 상태가 바뀔 때마다 호출됩니다.</summary>
+    public event System.Action<UnitController> StatusChanged;
 
-    private const float ShockSpeedMultiplier = 0.7f;
+    private const float ShockSpeedMultiplier = 0.8f; // 감전 시 속도 20% 감소
     private int burnDamage;
     private int burnTurns;
-    public bool IsShocked { get; private set; }
+    private int bleedTurns;
+    private float bleedDefenseReduction;
+    private float bleedMaxHpRatio;
+    private int shockTurns;
+    private int confusionTurns;
+    private float attackBuffRatio;
+    private int attackBuffTurns;
+    private bool m_attackBuffFresh;
+    private int regenTurns;
+    private float regenMaxHpRatio;
+
+    public bool IsShocked => shockTurns > 0;
+    public bool IsBleeding => bleedTurns > 0;
+    public bool IsConfused => confusionTurns > 0;
+    public int BurnTurns => burnTurns;
+    public int BleedTurns => bleedTurns;
+    public int ShockTurns => shockTurns;
+    public int ConfusionTurns => confusionTurns;
+    public int AttackBuffTurns => attackBuffTurns;
+    public int RegenTurns => regenTurns;
+    public float EffectivePower => power * (1f + attackBuffRatio);
+    public float DefenseReductionRate => bleedTurns > 0 ? bleedDefenseReduction : 0f;
+
+    public string FormatStatusTags()
+    {
+        var tags = new System.Collections.Generic.List<string>(6);
+        if (attackBuffTurns > 0)
+            tags.Add($"<color=#E6C273>공격+{Mathf.RoundToInt(attackBuffRatio * 100f)}% {attackBuffTurns}</color>");
+        if (regenTurns > 0)
+            tags.Add($"<color=#6BE0A8>재생 {regenTurns}</color>");
+        if (burnTurns > 0)
+            tags.Add($"<color=#FF7A4D>화상 {burnTurns}</color>");
+        if (bleedTurns > 0)
+            tags.Add($"<color=#E84A5F>출혈 {bleedTurns}</color>");
+        if (shockTurns > 0)
+            tags.Add($"<color=#5CC8FF>감전 {shockTurns}</color>");
+        if (confusionTurns > 0)
+            tags.Add($"<color=#C68EFF>혼란 {confusionTurns}</color>");
+        return tags.Count > 0 ? string.Join("  ·  ", tags) : string.Empty;
+    }
+
+    private void NotifyStatusChanged()
+    {
+        if (myStatusUI != null) myStatusUI.UpdateStatuses(this);
+        StatusChanged?.Invoke(this);
+    }
 
     internal float BaseActionValue => 10000f / Mathf.Max(1f, speed);
     public float FullActionValue => IsShocked ? BaseActionValue / ShockSpeedMultiplier : BaseActionValue;
@@ -64,13 +124,9 @@ public class UnitController : MonoBehaviour
     {
         PlayerData = data;
         unitName = data.playerName;
-        maxHP = data.MaxHealthAtLevel(level);
-        currentHP = Mathf.Clamp(startHP, 0, maxHP);
-        defense = data.DefenseAtLevel(level);
+        ApplyPlayerStats(level, clampToHp: startHP);
         maxAP = data.maxAP;
         currentAP = data.currentAP;
-        power = data.AttackAtLevel(level);
-        speed = data.baseSpeed;
         isPlayer = true;
 
         originalPosition = transform.position;
@@ -80,6 +136,29 @@ public class UnitController : MonoBehaviour
         SpawnVisualModel(data.playerPrefab);
     }
 
+    /// <summary>개발자 레벨업 등으로 스탯이 바뀌었을 때 전투 중인 아군 스탯·UI를 즉시 동기화합니다.</summary>
+    public void RefreshPlayerStatsFromGameManager(bool healAliveToFull = false)
+    {
+        if (!isPlayer || PlayerData == null) return;
+        int level = GameManager.Instance != null ? GameManager.Instance.PartyLevel : 1;
+        int targetHp = healAliveToFull && currentHP > 0 ? int.MaxValue : currentHP;
+        ApplyPlayerStats(level, clampToHp: targetHp);
+        if (myStatusUI != null)
+            myStatusUI.SetupUI(unitPortrait, maxHP, currentHP, maxAP, currentAP, unitName);
+        HealthChanged?.Invoke(this);
+    }
+
+    private void ApplyPlayerStats(int level, int clampToHp)
+    {
+        GameManager gm = GameManager.Instance;
+        maxHP = gm != null ? gm.GetMaxHealth(PlayerData) : PlayerData.MaxHealthAtLevel(level);
+        currentHP = clampToHp == int.MaxValue ? maxHP : Mathf.Clamp(clampToHp, 0, maxHP);
+        defense = gm != null ? gm.GetDefense(PlayerData) : PlayerData.DefenseAtLevel(level);
+        power = gm != null ? gm.GetAttack(PlayerData) : PlayerData.AttackAtLevel(level);
+        critChance = gm != null ? gm.GetCritChance(PlayerData) : PlayerData.ComputeCritChance(PlayerData.baseLuck);
+        speed = gm != null ? gm.GetSpeed(PlayerData) : PlayerData.baseSpeed;
+    }
+
     /// <summary>적 셋업. 전투마다 최대 체력으로 시작합니다.</summary>
     public void Setup(EnemyDataSO data)
     {
@@ -87,7 +166,7 @@ public class UnitController : MonoBehaviour
         unitName = data.monsterName;
         maxHP = data.maxHealth;
         currentHP = maxHP;
-        defense = 0;
+        defense = data.defense;
         maxAP = 0;
         currentAP = 0;
         power = data.power;
@@ -175,7 +254,11 @@ public class UnitController : MonoBehaviour
     public void LinkUI(PlayerStatusUI ui)
     {
         myStatusUI = ui;
-        if (myStatusUI != null) myStatusUI.SetupUI(unitPortrait, maxHP, currentHP, maxAP, currentAP, unitName);
+        if (myStatusUI != null)
+        {
+            myStatusUI.SetupUI(unitPortrait, maxHP, currentHP, maxAP, currentAP, unitName);
+            myStatusUI.UpdateStatuses(this);
+        }
     }
 
     /// <summary>행동을 마친 유닛의 행동값을 다시 채웁니다. (속도가 빠를수록 작음 = 다음 차례가 빨리 옴)</summary>
@@ -187,40 +270,173 @@ public class UnitController : MonoBehaviour
 
     internal void ResetAfterTurn()
     {
-        IsShocked = false;
+        if (shockTurns > 0) shockTurns--;
+        if (bleedTurns > 0)
+        {
+            bleedTurns--;
+            if (bleedTurns == 0)
+            {
+                bleedDefenseReduction = 0f;
+                bleedMaxHpRatio = 0f;
+            }
+        }
+        if (m_attackBuffFresh)
+        {
+            m_attackBuffFresh = false;
+        }
+        else if (attackBuffTurns > 0)
+        {
+            attackBuffTurns--;
+            if (attackBuffTurns == 0) attackBuffRatio = 0f;
+        }
         InitializeActionValue();
+        NotifyStatusChanged();
     }
 
     internal void ApplyBurn(int damage, int turns)
     {
         burnDamage = damage;
         burnTurns = turns;
+        NotifyStatusChanged();
     }
 
     internal int ConsumeBurnDamage()
     {
         if (burnTurns <= 0) return 0;
         burnTurns--;
+        NotifyStatusChanged();
         return burnDamage;
     }
 
-    internal void ApplyShock()
+    internal void ApplyBleed(int turns, float defenseReduction, float maxHpDamageRatio)
     {
-        if (IsShocked) return;
-        IsShocked = true;
-        currentActionValue /= ShockSpeedMultiplier;
+        if (turns <= 0) return;
+        bleedTurns = Mathf.Max(bleedTurns, turns);
+        bleedDefenseReduction = Mathf.Max(bleedDefenseReduction, defenseReduction);
+        bleedMaxHpRatio = Mathf.Max(bleedMaxHpRatio, maxHpDamageRatio);
+        NotifyStatusChanged();
+    }
+
+    internal int ConsumeBleedDamage()
+    {
+        if (bleedTurns <= 0) return 0;
+        return Mathf.Max(1, Mathf.RoundToInt(maxHP * bleedMaxHpRatio));
+    }
+
+    internal void ApplyShock(int turns = 3)
+    {
+        if (turns <= 0) return;
+        bool wasShocked = IsShocked;
+        shockTurns = Mathf.Max(shockTurns, turns);
+        if (!wasShocked)
+            currentActionValue /= ShockSpeedMultiplier;
+        NotifyStatusChanged();
+    }
+
+    internal void ApplyAttackBuff(float ratio, int turns)
+    {
+        if (ratio <= 0f || turns <= 0) return;
+        attackBuffRatio = Mathf.Max(attackBuffRatio, ratio);
+        attackBuffTurns = Mathf.Max(attackBuffTurns, turns);
+        m_attackBuffFresh = true;
+        NotifyStatusChanged();
+    }
+
+    internal void ApplyRegen(int turns, float maxHpRatio)
+    {
+        if (turns <= 0 || maxHpRatio <= 0f) return;
+        regenTurns = Mathf.Max(regenTurns, turns);
+        regenMaxHpRatio = Mathf.Max(regenMaxHpRatio, maxHpRatio);
+        NotifyStatusChanged();
+    }
+
+    internal int ConsumeRegenHeal()
+    {
+        if (regenTurns <= 0) return 0;
+        regenTurns--;
+        int amount = Mathf.Max(1, Mathf.RoundToInt(maxHP * regenMaxHpRatio));
+        if (regenTurns == 0) regenMaxHpRatio = 0f;
+        int healed = Heal(amount);
+        NotifyStatusChanged();
+        return healed;
+    }
+
+    internal void ApplyConfusion(int turns)
+    {
+        if (turns <= 0) return;
+        confusionTurns = Mathf.Max(confusionTurns, turns);
+        NotifyStatusChanged();
+    }
+
+    /// <summary>행동 턴 시작 시 혼란을 1턴 차감하고, 50% 확률로 행동을 건너뛸지 반환합니다.</summary>
+    internal bool TryConsumeConfusionSkip()
+    {
+        if (confusionTurns <= 0) return false;
+        confusionTurns--;
+        NotifyStatusChanged();
+        return Random.value < 0.5f;
+    }
+
+    public int Heal(int amount)
+    {
+        if (currentHP <= 0 || amount <= 0) return 0;
+        int actual = Mathf.Min(amount, Mathf.Max(0, maxHP - currentHP));
+        if (actual <= 0) return 0;
+        currentHP += actual;
+        if (myStatusUI != null) myStatusUI.UpdateHP(currentHP);
+        HealthChanged?.Invoke(this);
+        BattleUIManager.Instance?.ShowWorldPopup(this, $"+{actual}", BattlePopupKind.Heal);
+        return actual;
+    }
+
+    public bool Revive(int healAmount)
+    {
+        if (currentHP > 0) return false;
+        m_deathStarted = false;
+        IsPlayingDeath = false;
+        StopAllCoroutines();
+
+        currentHP = Mathf.Clamp(Mathf.Max(1, healAmount), 1, maxHP);
+        Animator anim = GetComponentInChildren<Animator>();
+        if (anim != null && anim.isActiveAndEnabled)
+        {
+            anim.speed = 1f;
+            anim.Rebind();
+            anim.Update(0f);
+        }
+
+        InitializeActionValue();
+        if (myStatusUI != null) myStatusUI.UpdateHP(currentHP);
+        HealthChanged?.Invoke(this);
+        BattleUIManager.Instance?.ShowWorldPopup(this, $"+{currentHP}", BattlePopupKind.Heal);
+        BattleManager.Instance?.RefreshTurnOrder();
+        return true;
     }
 
     // ==========================================
     // [2] HP / AP
     // ==========================================
-    /// <summary>데미지를 받습니다. 감소 계산은 BattleDamage.Incoming(아군만 방어력 적용). 쓰러지면 true를 반환합니다.</summary>
-    public bool TakeDamage(int damage)
+    /// <summary>데미지를 받습니다. 감소 계산은 BattleDamage.Incoming. 쓰러지면 true를 반환합니다.</summary>
+    public bool TakeDamage(int damage) => TakeDamage(damage, ignoreDefense: false, isCritical: false, overrideKind: null);
+
+    public bool TakeDamage(int damage, bool ignoreDefense) =>
+        TakeDamage(damage, ignoreDefense, isCritical: false, overrideKind: null);
+
+    public bool TakeDamage(int damage, bool ignoreDefense, bool isCritical, BattlePopupKind? overrideKind = null)
     {
-        int finalDamage = BattleDamage.Incoming(this, damage);
+        int finalDamage = ignoreDefense ? Mathf.Max(1, damage) : BattleDamage.Incoming(this, damage);
 
         currentHP -= finalDamage;
         Debug.Log($"{unitName}이(가) {finalDamage}의 데미지를 입었습니다. (남은 체력: {currentHP})");
+
+        BattlePopupKind kind = overrideKind ?? (isCritical ? BattlePopupKind.Critical : BattlePopupKind.Damage);
+        string label = kind == BattlePopupKind.Critical ? $"CRIT! {finalDamage}"
+            : kind == BattlePopupKind.Burn ? $"화상 {finalDamage}"
+            : kind == BattlePopupKind.Bleed ? $"출혈 {finalDamage}"
+            : finalDamage.ToString();
+        BattleUIManager.Instance?.ShowWorldPopup(this, label, kind);
+
+        BattleManager.Instance?.RecordDamageTaken(this, finalDamage);
 
         if (myStatusUI != null) myStatusUI.UpdateHP(currentHP);
         HealthChanged?.Invoke(this);
@@ -228,7 +444,16 @@ public class UnitController : MonoBehaviour
         if (currentHP <= 0)
         {
             currentHP = 0;
-            if (!m_deathStarted) StartCoroutine(DeathRoutine());
+            bool isFinalEnemyKill = !isPlayer && BattleManager.Instance != null && BattleManager.Instance.AreAllEnemiesDefeated();
+            if (isFinalEnemyKill)
+            {
+                // 마지막 적을 처치한 순간에는 즉시 쓰러뜨리지 않고 피격 이펙트와 정지 프레임을 유지합니다.
+                BattleManager.Instance.TriggerFinalKillMoment(this);
+            }
+            else if (!m_deathStarted)
+            {
+                StartCoroutine(DeathRoutine());
+            }
             return true;
         }
         return false;

@@ -51,6 +51,64 @@ public class BattleManager : MonoBehaviour
     // 아군 유닛 → GameManager.partyMembers 인덱스 (전투 후 HP를 되돌려 주기 위함)
     private readonly Dictionary<UnitController, int> m_unitPartyIndex = new Dictionary<UnitController, int>();
 
+    // 전투 세부 통계 (승리 화면 요약용)
+    private float m_battleStartTime;
+    private float m_battleEndTime;
+    private bool m_finalKillTriggered;
+    public bool IsVictoryTriggered => m_finalKillTriggered;
+    public int TotalDamageDealt { get; private set; }
+    public int HighestSingleDamage { get; private set; }
+    public int TotalDamageTaken { get; private set; }
+    public int ParrySuccessCount { get; private set; }
+    public int DodgeSuccessCount { get; private set; }
+
+    public bool AreAllEnemiesDefeated() =>
+        enemyUnits.Count > 0 && !enemyUnits.Exists(u => u != null && u.currentHP > 0);
+
+    public void RecordDamageTaken(UnitController victim, int amount)
+    {
+        if (victim == null || amount <= 0) return;
+        if (victim.isPlayer)
+        {
+            TotalDamageTaken += amount;
+        }
+        else
+        {
+            TotalDamageDealt += amount;
+            if (amount > HighestSingleDamage) HighestSingleDamage = amount;
+        }
+    }
+
+    public void RecordParrySuccess() => ParrySuccessCount++;
+    public void RecordDodgeSuccess() => DodgeSuccessCount++;
+
+    internal void TriggerFinalKillMoment(UnitController slainEnemy)
+    {
+        if (m_finalKillTriggered) return;
+        m_finalKillTriggered = true;
+        // state는 TurnLoopRoutine → CheckBattleEnd에서 Won으로 전환해 종료 코루틴이 반드시 실행되게 합니다.
+        m_battleEndTime = Time.unscaledTime;
+        BattleVictoryFx.PlayKillingBlowImpact(slainEnemy != null ? slainEnemy.transform : null);
+    }
+
+    private void OnDestroy()
+    {
+        if (GameManager.Instance != null) GameManager.Instance.DevStateChanged -= OnDevStateChanged;
+        ParrySlowMotion.Stop();
+        Time.timeScale = 1f;
+    }
+
+    private void OnDevStateChanged()
+    {
+        if (state == BattleState.Won || state == BattleState.Lost) return;
+        for (int i = 0; i < playerUnits.Count; i++)
+            playerUnits[i]?.RefreshPlayerStatsFromGameManager(healAliveToFull: true);
+
+        var skillMenu = BattleUIManager.Instance != null ? BattleUIManager.Instance.SkillMenu : null;
+        if (skillMenu != null && skillMenu.IsOpen) skillMenu.Refresh();
+        RefreshTurnOrder();
+    }
+
     // ==========================================
     // [1] 시작
     // ==========================================
@@ -62,6 +120,7 @@ public class BattleManager : MonoBehaviour
 
     private void Start()
     {
+        if (GameManager.Instance != null) GameManager.Instance.DevStateChanged += OnDevStateChanged;
         state = BattleState.Start;
         StartCoroutine(SetupBattle());
     }
@@ -79,6 +138,7 @@ public class BattleManager : MonoBehaviour
 
         // 1. 아군 스폰 및 셋업 (HP는 전투를 넘어 유지되는 GameManager 값 사용)
         GameManager gm = GameManager.Instance;
+        gm.EnsureBattleEntrySnapshot();
         PlayerDataSO[] party = gm.partyMembers;
         int stationIndex = 0;
 
@@ -213,6 +273,8 @@ public class BattleManager : MonoBehaviour
         RefreshAliveUnits();
         CalculateAndDisplayTurnOrder(aliveUnits);
 
+        m_battleStartTime = Time.unscaledTime;
+        m_battleEndTime = m_battleStartTime;
         state = BattleState.TurnProgress;
         StartCoroutine(TurnLoopRoutine());
     }
@@ -239,13 +301,30 @@ public class BattleManager : MonoBehaviour
             if (burn > 0)
             {
                 BattleMagicFx.BurnPulse(nextTurnUnit.transform);
-                bool fell = nextTurnUnit.TakeDamage(burn);
+                bool fell = nextTurnUnit.TakeDamage(burn, ignoreDefense: true, isCritical: false, overrideKind: BattlePopupKind.Burn);
                 if (fell)
                 {
                     CurrentAttacker = null;
                     RefreshTurnOrder();
                     continue;
                 }
+            }
+            int bleed = nextTurnUnit.ConsumeBleedDamage();
+            if (bleed > 0)
+            {
+                BattleSwordFx.BleedPulse(nextTurnUnit.transform);
+                bool bledOut = nextTurnUnit.TakeDamage(bleed, ignoreDefense: true, isCritical: false, overrideKind: BattlePopupKind.Bleed);
+                if (bledOut)
+                {
+                    CurrentAttacker = null;
+                    RefreshTurnOrder();
+                    continue;
+                }
+            }
+            int regen = nextTurnUnit.ConsumeRegenHeal();
+            if (regen > 0)
+            {
+                BattleMagicFx.HealPulse(nextTurnUnit.transform);
             }
             CalculateAndDisplayTurnOrder(aliveUnits);
 
@@ -279,6 +358,17 @@ public class BattleManager : MonoBehaviour
             // 적 턴
             else
             {
+                if (nextTurnUnit.TryConsumeConfusionSkip())
+                {
+                    BattleMagicFx.ConfusionPulse(nextTurnUnit.transform);
+                    if (BattleUIManager.Instance != null)
+                        BattleUIManager.Instance.ShowActionNotification($"{nextTurnUnit.unitName.ToUpperInvariant()}은(는) 혼란에 빠져 행동하지 못했습니다!");
+                    yield return new WaitForSeconds(1.1f);
+                    if (BattleUIManager.Instance != null) BattleUIManager.Instance.HideActionNotification();
+                    nextTurnUnit.ResetAfterTurn();
+                    continue;
+                }
+
                 EnemyBattleController eController = nextTurnUnit.GetComponent<EnemyBattleController>();
                 if (eController != null)
                 {
@@ -297,10 +387,13 @@ public class BattleManager : MonoBehaviour
             // 행동을 마친 유닛의 턴을 정리하고 BaseCam(전체 화면)으로 빠져 다음 턴/적 예고를 준비합니다.
             nextTurnUnit.ResetAfterTurn();
 
-            if (BattleCameraManager.Instance != null)
-                BattleCameraManager.Instance.ResetToMainView();
+            if (state == BattleState.TurnProgress && !IsVictoryTriggered && !AreAllEnemiesDefeated())
+            {
+                if (BattleCameraManager.Instance != null)
+                    BattleCameraManager.Instance.ResetToMainView();
 
-            yield return StartCoroutine(WaitForCameraBlend());
+                yield return StartCoroutine(WaitForCameraBlend());
+            }
         }
     }
 
@@ -493,6 +586,35 @@ public class BattleManager : MonoBehaviour
     /// <summary>마지막으로 쓰러지는 유닛의 모션을 보여 준 뒤 전투 결과를 표시합니다.</summary>
     private IEnumerator EndBattleAfterDeaths(List<UnitController> defeatedUnits)
     {
+        if (state == BattleState.Won)
+        {
+            if (!m_finalKillTriggered)
+            {
+                UnitController lastEnemy = defeatedUnits.FindLast(u => u != null);
+                TriggerFinalKillMoment(lastEnemy);
+            }
+
+            // 33원정대 스타일: 막타 타격 직후 서서히 감속해 완전히 정지(timeScale = 0)한 뒤 승리 UI 표시
+            ParrySlowMotion.Stop();
+
+            const float slowDownDuration = 0.72f;
+            const float startScale = 0.55f;
+            float elapsed = 0f;
+            while (elapsed < slowDownDuration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / slowDownDuration);
+                float remain = 1f - t;
+                Time.timeScale = startScale * (remain * remain);
+                yield return null;
+            }
+
+            Time.timeScale = 0f;
+            yield return new WaitForSecondsRealtime(0.16f);
+            EndBattle();
+            yield break;
+        }
+
         if (BattleCameraManager.Instance != null) BattleCameraManager.Instance.ResetToMainView();
 
         float waited = 0f;
@@ -515,24 +637,71 @@ public class BattleManager : MonoBehaviour
         {
             Debug.Log("전투 승리!");
 
-            if (GameManager.Instance != null)
+            long experience = 0;
+            var enemyCounts = new Dictionary<string, int>();
+            var enemyOrder = new List<string>();
+            foreach (UnitController enemy in enemyUnits)
+            {
+                if (enemy.currentHP <= 0 && enemy.EnemyData != null)
+                    experience += Mathf.Max(0, enemy.EnemyData.experienceReward);
+
+                string eName = enemy.EnemyData != null && !string.IsNullOrEmpty(enemy.EnemyData.monsterName)
+                    ? enemy.EnemyData.monsterName
+                    : enemy.unitName;
+                if (!enemyCounts.ContainsKey(eName))
+                {
+                    enemyCounts[eName] = 0;
+                    enemyOrder.Add(eName);
+                }
+                enemyCounts[eName]++;
+            }
+
+            var defeatedList = new List<BattleVictorySummary.EnemyEntry>(enemyOrder.Count);
+            foreach (string eName in enemyOrder)
+                defeatedList.Add(new BattleVictorySummary.EnemyEntry(eName, enemyCounts[eName]));
+
+            RuneType acquiredRune = RuneType.None;
+            GameManager gm = GameManager.Instance;
+            if (gm != null)
             {
                 var partyHP = new Dictionary<int, int>();
                 foreach (KeyValuePair<UnitController, int> pair in m_unitPartyIndex)
                     partyHP[pair.Value] = pair.Key.currentHP;
-                long experience = 0;
-                foreach (UnitController enemy in enemyUnits)
-                {
-                    if (enemy.currentHP <= 0 && enemy.EnemyData != null)
-                        experience += Mathf.Max(0, enemy.EnemyData.experienceReward);
-                }
-                GameManager.Instance.OnBattleWon(partyHP, experience);
+                acquiredRune = gm.OnBattleWon(partyHP, experience);
             }
 
-            if (BattleUIManager.Instance != null)
+            var partySummary = new List<BattleVictorySummary.PartyEntry>();
+            if (gm != null && gm.partyMembers != null)
             {
-                BattleUIManager.Instance.ShowVictoryPanel();
+                for (int i = 0; i < gm.partyMembers.Length; i++)
+                {
+                    PlayerDataSO data = gm.partyMembers[i];
+                    if (data == null) continue;
+                    partySummary.Add(new BattleVictorySummary.PartyEntry(
+                        data.playerName,
+                        data.FacePortrait,
+                        gm.GetPartyHP(i),
+                        gm.GetMaxHealth(data),
+                        gm.GetEquippedRunes(data)));
+                }
             }
+
+            int prevLv = gm != null ? gm.LastBattleReward.previousLevel : 1;
+            int newLv = gm != null ? gm.LastBattleReward.newLevel : 1;
+            long newExp = gm != null ? gm.LastBattleReward.newExperience : 0;
+            long newReqExp = gm != null ? gm.LastBattleReward.newRequiredExperience : 10;
+            float elapsed = Mathf.Max(0f, (m_battleEndTime > m_battleStartTime ? m_battleEndTime : Time.unscaledTime) - m_battleStartTime);
+
+            var summary = new BattleVictorySummary(
+                experience, acquiredRune,
+                prevLv, newLv, newExp, newReqExp,
+                elapsed,
+                TotalDamageDealt, HighestSingleDamage, TotalDamageTaken,
+                ParrySuccessCount, DodgeSuccessCount,
+                defeatedList, partySummary);
+
+            if (BattleUIManager.Instance != null)
+                BattleUIManager.Instance.ShowVictoryOverlay(summary);
         }
         else if (state == BattleState.Lost)
         {

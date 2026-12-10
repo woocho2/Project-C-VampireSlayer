@@ -4,23 +4,23 @@ using UnityEngine.UI;
 
 /// <summary>
 /// 전투 자유 조준 시 화면 중앙의 원형 점 크로스헤어, 적중 링 피드백, AP 안내를 표시합니다.
-/// 씬에 미리 배치하지 않아도 BattleUIManager가 Canvas 아래에 자동으로 생성합니다.
+/// 씬 Canvas 아래의 Free Aim Overlay 오브젝트에 연결되어 동작합니다.
 /// </summary>
 public sealed class BattleFreeAimUI : MonoBehaviour
 {
-    private static readonly Color DefaultDot = new Color(0.97f, 0.93f, 0.85f, 0.95f);
-    private static readonly Color TargetDot = new Color(1f, 0.36f, 0.28f, 1f);
-    private static readonly Color IceTargetDot = new Color(0.55f, 0.92f, 1f, 1f);
-    private static readonly Color EmptyApDot = new Color(0.62f, 0.56f, 0.54f, 0.65f);
-    private static readonly Color HitRingColor = new Color(1f, 0.90f, 0.52f, 1f);
+    private static readonly Color DefaultDot = new Color(0.95f, 0.92f, 0.86f, 0.95f);
+    private static readonly Color TargetDot = new Color(0.86f, 0.24f, 0.28f, 1f);
+    private static readonly Color IceTargetDot = new Color(0.42f, 0.84f, 0.96f, 1f);
+    private static readonly Color EmptyApDot = new Color(0.56f, 0.54f, 0.58f, 0.65f);
+    private static readonly Color HitRingColor = new Color(0.87f, 0.75f, 0.46f, 1f);
 
     private static Sprite s_dotSprite;
     private static Sprite s_ringSprite;
 
-    private Image m_centerDot;
-    private Image m_hitRing;
-    private TMP_Text m_apReadout;
-    private TMP_Text m_hintText;
+    [SerializeField] private Image m_centerDot;
+    [SerializeField] private Image m_hitRing;
+    [SerializeField] private TMP_Text m_apReadout;
+    [SerializeField] private TMP_Text m_hintText;
 
     private float m_shotPop;
     private float m_hitRingProgress = 1f;
@@ -29,10 +29,12 @@ public sealed class BattleFreeAimUI : MonoBehaviour
     private bool m_hasEnoughAp = true;
     private FreeAimStyle m_style = FreeAimStyle.Gun;
 
-    /// <summary>Canvas 아래에 기본 점 크로스헤어 UI를 코드로 구성합니다.</summary>
+    /// <summary>Canvas 아래에 기본 점 크로스헤어 UI를 구성합니다.</summary>
+    public static BattleFreeAimUI CreateInCanvas(Transform canvasParent, TMP_FontAsset font) => CreateRuntime(canvasParent, font);
+
     internal static BattleFreeAimUI CreateRuntime(Transform canvasParent, TMP_FontAsset font)
     {
-        var rootGo = new GameObject("FreeAimOverlay", typeof(RectTransform));
+        var rootGo = new GameObject("Free Aim Overlay", typeof(RectTransform));
         rootGo.transform.SetParent(canvasParent, false);
         var rootRect = rootGo.GetComponent<RectTransform>();
         rootRect.anchorMin = Vector2.zero;
@@ -46,6 +48,18 @@ public sealed class BattleFreeAimUI : MonoBehaviour
         return ui;
     }
 
+    private void Awake()
+    {
+        EnsureRuntimeSpritesAssigned();
+    }
+
+    private void EnsureRuntimeSpritesAssigned()
+    {
+        EnsureSprites();
+        if (m_hitRing != null && m_hitRing.sprite == null) m_hitRing.sprite = s_ringSprite;
+        if (m_centerDot != null && m_centerDot.sprite == null) m_centerDot.sprite = s_dotSprite;
+    }
+
     private void BuildLayout(RectTransform root, TMP_FontAsset font)
     {
         EnsureSprites();
@@ -57,18 +71,26 @@ public sealed class BattleFreeAimUI : MonoBehaviour
         m_centerDot = CreateCircleImage(root, "CenterDot", s_dotSprite, new Vector2(10f, 10f), DefaultDot);
 
         // 크로스헤어 하단 AP 표시
-        m_apReadout = CreateLabel(root, "ApReadout", font, new Vector2(0f, -34f), new Vector2(220f, 28f), 19f, DefaultDot);
+        m_apReadout = CreateLabel(root, "ApReadout", font, new Vector2(0f, -34f), new Vector2(220f, 28f), 17f, HitRingColor);
 
-        // 화면 하단 조작 힌트
-        m_hintText = CreateLabel(root, "FreeAimHint", font, new Vector2(0f, 48f), new Vector2(560f, 34f), 20f, DefaultDot);
-        var hintRect = m_hintText.rectTransform;
-        hintRect.anchorMin = new Vector2(0.5f, 0f);
-        hintRect.anchorMax = new Vector2(0.5f, 0f);
-        hintRect.anchoredPosition = new Vector2(0f, 48f);
+        // 화면 하단 다크 판타지 조작 힌트 바
+        var hintBarGo = new GameObject("FreeAimHintBar", typeof(RectTransform), typeof(Image));
+        hintBarGo.transform.SetParent(root, false);
+        var barRt = (RectTransform)hintBarGo.transform;
+        barRt.anchorMin = new Vector2(0.5f, 0f);
+        barRt.anchorMax = new Vector2(0.5f, 0f);
+        barRt.anchoredPosition = new Vector2(0f, 46f);
+        barRt.sizeDelta = new Vector2(460f, 38f);
+        var barImg = hintBarGo.GetComponent<Image>();
+        barImg.color = new Color(0.045f, 0.052f, 0.075f, 0.88f);
+        barImg.raycastTarget = false;
+
+        m_hintText = CreateLabel(barRt, "FreeAimHint", font, Vector2.zero, new Vector2(440f, 34f), 15.5f, DefaultDot);
     }
 
     internal void Show(FreeAimStyle style, int currentAp, int maxAp, int apCost)
     {
+        EnsureRuntimeSpritesAssigned();
         m_style = style;
         m_shotPop = 0f;
         m_hitRingProgress = 1f;
@@ -76,7 +98,7 @@ public sealed class BattleFreeAimUI : MonoBehaviour
         m_hasTarget = false;
         gameObject.SetActive(true);
         UpdateStatus(currentAp, maxAp, apCost, false);
-        m_hintText.text = $"좌클릭  사격 (AP -{apCost})    ·    우클릭 떼기  조준 해제";
+        m_hintText.text = $"<color=#DEC485>[좌클릭]</color> 사격 (AP -{apCost})    ·    <color=#DEC485>[우클릭 떼기]</color> 조준 해제";
     }
 
     internal void Hide()

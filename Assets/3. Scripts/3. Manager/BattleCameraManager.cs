@@ -23,7 +23,7 @@ public class BattleCameraManager : MonoBehaviour
 
     public static BattleCameraManager Instance { get; private set; }
 
-    public enum Shot { OverShoulder, Threat, TwoShot, Counter, Defend, DefendWide, SkillSelection, FreeAim }
+    public enum Shot { OverShoulder, Threat, TwoShot, Counter, Defend, DefendWide, SkillSelection, FreeAim, EnemyTarget, AllyTarget }
 
     [Serializable]
     public struct ShotSettings
@@ -97,6 +97,16 @@ public class BattleCameraManager : MonoBehaviour
     private static ShotSettings DefaultDefend => new ShotSettings
     {
         angle = 58f, anchor = 0f, lookAt = 0.72f, height = 1.94f, lookHeight = 1.24f, minDistance = 2.35f, fitBoth = 0f, fov = 47f
+    };
+
+    private static ShotSettings DefaultEnemyTarget => new ShotSettings
+    {
+        angle = 54f, anchor = 0.25f, lookAt = 0.95f, height = 2.05f, lookHeight = 1.12f, minDistance = 2.85f, fitBoth = 0f, fov = 45f
+    };
+
+    private static ShotSettings DefaultAllyTarget => new ShotSettings
+    {
+        angle = 26f, anchor = 0f, lookAt = 0f, height = 1.90f, lookHeight = 0.95f, minDistance = 3.20f, fitBoth = 0f, fov = 42f
     };
 
     private static ShotSettings DefaultDefendWide => new ShotSettings
@@ -487,6 +497,8 @@ public class BattleCameraManager : MonoBehaviour
             case Shot.Counter: return counter;
             case Shot.Defend: return defend;
             case Shot.DefendWide: return defendWide;
+            case Shot.EnemyTarget: return DefaultEnemyTarget;
+            case Shot.AllyTarget: return DefaultAllyTarget;
             default: return twoShot;
         }
     }
@@ -497,6 +509,7 @@ public class BattleCameraManager : MonoBehaviour
     private void LateUpdate()
     {
         if (!m_active || m_a == null || m_b == null) return;
+        if (Time.deltaTime <= 0.00001f) return;
 
         ComputePose(out Vector3 pos, out Quaternion rot);
 
@@ -676,6 +689,22 @@ public class BattleCameraManager : MonoBehaviour
             Vector3 lookPoint = aFixed + dirFixed * lookDist + sideFixed * bias;
             lookPoint.y = aFixed.y + m_shot.lookHeight;
             rotation = Quaternion.LookRotation(lookPoint - position, Vector3.up);
+            return;
+        }
+
+        if (m_currentShot == Shot.AllyTarget)
+        {
+            Vector3 allyPos = m_a.position;
+            Vector3 toEnemy = m_b.position - allyPos;
+            toEnemy.y = 0f;
+            Vector3 frontDir = toEnemy.sqrMagnitude > 0.0001f ? toEnemy.normalized : m_a.forward;
+            Vector3 sideDir = Vector3.Cross(Vector3.up, frontDir) * sideSign;
+            float angle = m_shot.angle * Mathf.Deg2Rad;
+            Vector3 camOffset = (frontDir * Mathf.Cos(angle) + sideDir * Mathf.Sin(angle)).normalized;
+            position = allyPos + camOffset * m_shot.minDistance;
+            position.y = allyPos.y + m_shot.height;
+            Vector3 lookTarget = allyPos + Vector3.up * m_shot.lookHeight;
+            rotation = Quaternion.LookRotation(lookTarget - position, Vector3.up);
             return;
         }
 

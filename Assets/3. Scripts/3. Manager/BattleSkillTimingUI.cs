@@ -11,11 +11,11 @@ public sealed class BattleSkillTimingUI : MonoBehaviour
     [Serializable]
     private class Beat
     {
-        public GameObject root;
-        public Image face;
-        public SkillTimingRing successArc;
-        public RectTransform needle;
-        public TMP_Text label;
+        public GameObject root = null;
+        public Image face = null;
+        public SkillTimingRing successArc = null;
+        public RectTransform needle = null;
+        public TMP_Text label = null;
     }
 
     [SerializeField] private Beat first;
@@ -39,6 +39,7 @@ public sealed class BattleSkillTimingUI : MonoBehaviour
     {
         firstDefaultWindow = first.successArc.Window;
         secondDefaultWindow = second.successArc.Window;
+        if (instruction != null) instruction.text = "SPACE";
     }
 
     internal IEnumerator Play(BattleSkill skill)
@@ -50,7 +51,7 @@ public sealed class BattleSkillTimingUI : MonoBehaviour
         first.root.SetActive(false);
         second.root.SetActive(false);
         gameObject.SetActive(true);
-        instruction.text = "금색 구간에서 SPACE";
+        instruction.text = "SPACE";
         instruction.color = Text;
 
         SkillTimingBeat[] pattern = skill?.timingPattern;
@@ -81,7 +82,7 @@ public sealed class BattleSkillTimingUI : MonoBehaviour
         }
 
         Succeeded = hits == count;
-        instruction.text = Succeeded ? "스킬 피해 1.5배" : $"적중 {hits} / {count}";
+        instruction.text = Succeeded ? (skill != null ? skill.GetPerfectBonusText() : "완벽 적중!") : $"적중 {hits} / {count}";
         instruction.color = Succeeded ? Hit : Text;
         yield return new WaitForSecondsRealtime(resultDisplaySeconds);
         gameObject.SetActive(false);
