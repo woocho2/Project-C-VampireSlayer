@@ -35,9 +35,8 @@ public sealed class BattleFreeAimController : MonoBehaviour
     private Quaternion m_savedRotation;
     private WeaponController m_weaponController;
     private bool m_swordWasDrawn;
-    private GameObject m_beltPistolObj;
+    private readonly List<(GameObject go, bool wasActive)> m_beltPistols = new();
     private SkinnedMeshRenderer m_beltPistolSmr;
-    private bool m_beltPistolWasActive;
     private Vector3 m_holsterLocalPos = new Vector3(-0.08f, 1.05f, 0.18f);
     private bool m_weaponInHand;
 
@@ -551,15 +550,21 @@ public sealed class BattleFreeAimController : MonoBehaviour
             if (m_swordWasDrawn) m_weaponController.SetDrawn(false);
         }
 
-        // 데이비드 품에 있는 실제 권총 찾기 + 위치 기록
-        m_beltPistolObj = FindChildIgnoreCase(transform, "Pirate_Pistol_In_Belt_01")
-            ?? FindChildIgnoreCase(transform, "Pirate_Pistol_In_Belt_02");
-        m_beltPistolSmr = m_beltPistolObj != null ? m_beltPistolObj.GetComponent<SkinnedMeshRenderer>() : null;
-        if (m_beltPistolObj != null)
+        // 데이비드 품/앞쪽 벨트에 달린 모든 권총(Pirate_Pistol_In_Belt_01/02 등) 찾기 + 위치 기록
+        RestoreBeltPistols();
+        m_beltPistolSmr = null;
+        foreach (Transform t in transform.GetComponentsInChildren<Transform>(true))
         {
-            m_beltPistolWasActive = m_beltPistolObj.activeSelf;
-            if (m_beltPistolSmr != null)
-                m_holsterLocalPos = transform.InverseTransformPoint(m_beltPistolSmr.bounds.center);
+            if (t == null || t.name.IndexOf("Pistol", StringComparison.OrdinalIgnoreCase) < 0) continue;
+            GameObject go = t.gameObject;
+            bool wasActive = go.activeSelf;
+            m_beltPistols.Add((go, wasActive));
+
+            if (m_beltPistolSmr == null && wasActive && go.TryGetComponent(out SkinnedMeshRenderer smr))
+            {
+                m_beltPistolSmr = smr;
+                m_holsterLocalPos = transform.InverseTransformPoint(smr.bounds.center);
+            }
         }
     }
 
@@ -592,7 +597,11 @@ public sealed class BattleFreeAimController : MonoBehaviour
             }
         }
 
-        if (m_beltPistolObj != null) m_beltPistolObj.SetActive(false);
+        // 앞쪽에 남아있는 벨트 권총 메시 전부 숨김 (01/02 모두)
+        for (int i = 0; i < m_beltPistols.Count; i++)
+        {
+            if (m_beltPistols[i].go != null) m_beltPistols[i].go.SetActive(false);
+        }
     }
 
     /// <summary>손이 품에 돌아오는 순간 손 속 권총을 없애고 품 속 권총과 검을 복구합니다.</summary>
@@ -601,12 +610,7 @@ public sealed class BattleFreeAimController : MonoBehaviour
         m_weaponInHand = false;
         DestroyActiveProp();
 
-        if (m_beltPistolObj != null)
-        {
-            m_beltPistolObj.SetActive(m_beltPistolWasActive);
-            m_beltPistolObj = null;
-            m_beltPistolSmr = null;
-        }
+        RestoreBeltPistols();
 
         if (m_weaponController != null)
         {
@@ -614,6 +618,17 @@ public sealed class BattleFreeAimController : MonoBehaviour
             m_weaponController = null;
         }
         m_swordWasDrawn = false;
+    }
+
+    private void RestoreBeltPistols()
+    {
+        for (int i = 0; i < m_beltPistols.Count; i++)
+        {
+            var entry = m_beltPistols[i];
+            if (entry.go != null) entry.go.SetActive(entry.wasActive);
+        }
+        m_beltPistols.Clear();
+        m_beltPistolSmr = null;
     }
 
     private void FinishHolsterImmediate()

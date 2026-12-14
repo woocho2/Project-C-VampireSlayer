@@ -60,11 +60,13 @@ public class PlayerCombatController : MonoBehaviour
     private float fieldHitStartTime = 0.2f;
     [SerializeField, Tooltip("타격 판정이 꺼지는 시점(초)")]
     private float fieldHitEndTime = 0.6f;
-    [SerializeField, Tooltip("타격 판정 구의 반지름(m)")]
-    private float fieldHitRadius = 1.0f;
-    [SerializeField, Tooltip("타격 판정 구의 중심: 캐릭터 정면으로 이 거리(m)")]
-    private float fieldHitForward = 1.0f;
-    [SerializeField, Tooltip("타격 판정 구의 중심 높이(m)")]
+    [SerializeField, Tooltip("실제 칼날(WeaponController) 캡슐 판정 두께(m). 칼이 실제로 스칠 때만 맞도록 작게 유지합니다.")]
+    private float bladeHitRadius = 0.10f;
+    [SerializeField, Tooltip("무기 메시가 없을 때 사용하는 예비 타격 구 반지름(m)")]
+    private float fieldHitRadius = 0.40f;
+    [SerializeField, Tooltip("예비 타격 판정 구의 중심: 캐릭터 정면으로 이 거리(m)")]
+    private float fieldHitForward = 0.70f;
+    [SerializeField, Tooltip("예비 타격 판정 구의 중심 높이(m)")]
     private float fieldHitHeight = 1.0f;
 
     [Header("필드 에너지볼")]
@@ -102,6 +104,9 @@ public class PlayerCombatController : MonoBehaviour
     private float m_armedIdleTime;
     private bool m_fallbackArmed; // WeaponController가 없는 캐릭터용 무장 상태
     private bool m_swingHitDone;  // 한 번 휘두를 때 타격은 한 번만
+    private bool m_prevBladeValid;
+    private Vector3 m_prevBladeStart;
+    private Vector3 m_prevBladeEnd;
 
     private readonly Collider[] m_aimBuffer = new Collider[16];
     private readonly RaycastHit[] m_energyBallHits = new RaycastHit[16];
@@ -314,6 +319,7 @@ public class PlayerCombatController : MonoBehaviour
         BeginActionState(CombatAction.Attacking);
         m_attackQueued = false;
         m_swingHitDone = false;
+        m_prevBladeValid = false;
 
         Vector3 facing = ResolveAttackFacing(GetAttackDirection(), autoAimRadius, out float targetDistance, out _);
 
@@ -383,27 +389,76 @@ public class PlayerCombatController : MonoBehaviour
     private Vector3 FieldHitCenter => transform.position + transform.forward * fieldHitForward + Vector3.up * fieldHitHeight;
 
     /// <summary>
-    /// 휘두르는 동안 정면의 판정 구 안에 몬스터가 있으면 선제공격 전투를 시작합니다.
+    /// 휘두르는 동안 실제 칼날이 몬스터에 닿았을 때만 선제공격 전투를 시작합니다.
     /// 전투 후에는 이 자리로 돌아오고, 이기면 그 몬스터는 필드에서 사라집니다.
     /// </summary>
     private void TryFieldStrike()
     {
         if (GameManager.Instance == null) return;
 
-        int count = Physics.OverlapSphereNonAlloc(FieldHitCenter, fieldHitRadius, m_aimBuffer, autoAimLayers, QueryTriggerInteraction.Ignore);
-        for (int i = 0; i < count; i++)
+        WeaponController weapon = m_ani != null ? m_ani.Weapon : null;
+        if (weapon != null && weapon.TryGetBladeSegmentWorld(out Vector3 bladeStart, out Vector3 bladeEnd))
         {
-            Collider col = m_aimBuffer[i];
-            if (!col.CompareTag("Enemy")) continue;
+            float r = Mathf.Max(0.03f, bladeHitRadius);
+            if (TryOverlapBladeCapsule(bladeStart, bladeEnd, r))
+            {
+                m_prevBladeValid = false;
+                return;
+            }
 
-            EnemyController enemy = col.GetComponentInParent<EnemyController>();
-            if (enemy == null || enemy.m_eData == null) continue;
+            // 프레임 사이에 빠른 스윙이 적을 뛰어넘지 않도록 직전 프레임 칼날 위치 사이를 보간해 한 번 더 확인합니다.
+            if (m_prevBladeValid)
+            {
+                for (int step = 1; step <= 2; step++)
+                {
+                    float t = step / 3f;
+                    Vector3 s = Vector3.Lerp(m_prevBladeStart, bladeStart, t);
+                    Vector3 e = Vector3.Lerp(m_prevBladeEnd, bladeEnd, t);
+                    if (TryOverlapBladeCapsule(s, e, r))
+                    {
+                        m_prevBladeValid = false;
+                        return;
+                    }
+                }
+            }
 
-            m_swingHitDone = true;
-            BattleSwordFx.SlashImpact(transform.position, enemy.transform.position, comboIndex: 0, strong: false, empowered: true);
-            GameManager.Instance.StartBattleTransition(enemy, transform, true);
+            m_prevBladeStart = bladeStart;
+            m_prevBladeEnd = bladeEnd;
+            m_prevBladeValid = true;
             return;
         }
+
+        // 무기 메시가 없는 예외 캐릭터만 축소된 정면 구 판정 사용
+        float fallbackRadius = Mathf.Min(fieldHitRadius, 0.45f);
+        float fallbackForward = Mathf.Min(fieldHitForward, 0.75f);
+        Vector3 fallbackCenter = transform.position + transform.forward * fallbackForward + Vector3.up * fieldHitHeight;
+        int count = Physics.OverlapSphereNonAlloc(fallbackCenter, fallbackRadius, m_aimBuffer, autoAimLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            if (TryTriggerFieldStrikeHit(m_aimBuffer[i])) return;
+        }
+    }
+
+    private bool TryOverlapBladeCapsule(Vector3 pointA, Vector3 pointB, float radius)
+    {
+        int count = Physics.OverlapCapsuleNonAlloc(pointA, pointB, radius, m_aimBuffer, autoAimLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+        {
+            if (TryTriggerFieldStrikeHit(m_aimBuffer[i])) return true;
+        }
+        return false;
+    }
+
+    private bool TryTriggerFieldStrikeHit(Collider col)
+    {
+        if (col == null || !col.CompareTag("Enemy")) return false;
+        EnemyController enemy = col.GetComponentInParent<EnemyController>();
+        if (enemy == null || enemy.m_eData == null) return false;
+
+        m_swingHitDone = true;
+        BattleSwordFx.SlashImpact(transform.position, enemy.transform.position, comboIndex: 0, strong: false, empowered: true);
+        GameManager.Instance.StartBattleTransition(enemy, transform, true);
+        return true;
     }
 
     private IEnumerator FlyEnergyBall()
@@ -548,7 +603,11 @@ public class PlayerCombatController : MonoBehaviour
         if (enableFieldStrike)
         {
             Gizmos.color = new Color(1f, 0.1f, 0.1f, 0.8f); // 선제공격 타격 범위
-            Gizmos.DrawWireSphere(FieldHitCenter, fieldHitRadius);
+            WeaponController weapon = m_ani != null ? m_ani.Weapon : null;
+            if (weapon != null && weapon.TryGetBladeSegmentWorld(out Vector3 s, out Vector3 e))
+                Gizmos.DrawLine(s, e);
+            else
+                Gizmos.DrawWireSphere(FieldHitCenter, Mathf.Min(fieldHitRadius, 0.45f));
         }
     }
 #endif
